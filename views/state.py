@@ -331,6 +331,8 @@ def _recompute_clustered_only(
     timeout_ms: int,
 ) -> dict[Scenario, RunResult]:
     """Recompute only the Clustered (burst) row when k changes, keeping the other three."""
+    if not all(s in existing for s in SCENARIO_ORDER):
+        return build_verified_suite(k_losses, timeout_ms)
     new_suite_id = uuid.uuid4().hex
     updated: dict[Scenario, RunResult] = {}
     for scenario in SCENARIO_ORDER:
@@ -529,6 +531,11 @@ def open_archive_readonly(runs: tuple[RunResult, ...], label: str) -> None:
     st.session_state["playing"] = False
     st.session_state["play_start_ns"] = None
     st.session_state["paused_at_stop_ms"] = None
+    st.session_state["variable_loss_mode"] = False
+    st.session_state["variable_loss_label"] = ""
+    st.session_state["variable_saved_comparison"] = None
+    st.session_state["tour_active"] = False
+    st.session_state["tour_saved_state"] = None
     st.session_state["archive_mode"] = True
     st.session_state["archive_label"] = label
     st.session_state["nav_view"] = "Compare"
@@ -563,13 +570,30 @@ def start_guided_tour() -> None:
             "timeout_ms": st.session_state["timeout_ms"],
             "selected_scenario": st.session_state["selected_scenario"],
             "cursor_ms": st.session_state["cursor_ms"],
+            "step_mode": st.session_state["step_mode"],
+            "playback_speed": st.session_state["playback_speed"],
+            "timeline_zoom": st.session_state["timeline_zoom"],
             "archive_mode": st.session_state["archive_mode"],
             "archive_label": st.session_state["archive_label"],
+            "variable_loss_mode": st.session_state.get("variable_loss_mode", False),
+            "variable_loss_label": st.session_state.get("variable_loss_label", ""),
+            "variable_saved_comparison": st.session_state.get("variable_saved_comparison"),
         }
     st.session_state["tour_active"] = True
     st.session_state["nav_view"] = "Compare"
     st.session_state["archive_mode"] = False
+    st.session_state["archive_label"] = None
+    st.session_state["variable_loss_mode"] = False
+    st.session_state["variable_loss_label"] = ""
     st.session_state["step_mode"] = True
+    # Ensure all four standard scenarios exist (e.g. if launched from Variable total loss mode).
+    if not all(s in current_suite_runs() for s in SCENARIO_ORDER):
+        example_runs = get_reviewed_example_suite(ENGINE_VERSION)
+        st.session_state["suite_runs"] = {run.settings.scenario: run for run in example_runs}
+        st.session_state["suite_key"] = (10, 150)
+        st.session_state["k_losses"] = 10
+        st.session_state["prev_k_losses"] = 10
+        st.session_state["timeout_ms"] = 150
     apply_tour_step(1)
 
 
@@ -614,8 +638,14 @@ def exit_guided_tour(*, restore: bool) -> None:
         st.session_state["selected_scenario"] = saved["selected_scenario"]
         st.session_state["cursor_ms"] = saved["cursor_ms"]
         st.session_state["play_anchor_ms"] = saved["cursor_ms"]
+        st.session_state["step_mode"] = saved.get("step_mode", False)
+        st.session_state["playback_speed"] = saved.get("playback_speed", 0.25)
+        st.session_state["timeline_zoom"] = saved.get("timeline_zoom", "Full run")
         st.session_state["archive_mode"] = saved["archive_mode"]
         st.session_state["archive_label"] = saved["archive_label"]
+        st.session_state["variable_loss_mode"] = saved.get("variable_loss_mode", False)
+        st.session_state["variable_loss_label"] = saved.get("variable_loss_label", "")
+        st.session_state["variable_saved_comparison"] = saved.get("variable_saved_comparison")
         st.session_state["changed_seqs"] = ()
         st.session_state["last_change_note"] = ""
     st.session_state["tour_saved_state"] = None

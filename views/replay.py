@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import time
-from typing import cast
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
+from typing import Literal, cast
 
 import streamlit as st
 
@@ -10,6 +12,7 @@ from robot_link import (
     Milliseconds,
     ReceiverState,
     RunResult,
+    Scenario,
     TransitionReason,
     advance_playback_cursor,
     default_pause_cursor_ms,
@@ -21,7 +24,7 @@ from robot_link import (
     teaching_event_timestamps,
 )
 from views.state import request_widget_sync, set_cursor_ms
-from views.svg_visuals import build_replay_svg
+from views.svg_visuals import build_replay_svg, build_timeline_svg
 
 SPEED_OPTIONS: tuple[float, ...] = (0.25, 0.5, 1.0)
 
@@ -34,7 +37,9 @@ def _is_dark_theme() -> bool:
 
 
 def _on_cursor_slider_change() -> None:
-    set_cursor_ms(int(st.session_state["replay_cursor_slider"]), pause=True, sync_now=True)
+    slider_val = int(st.session_state["replay_cursor_slider"])
+    if slider_val != int(st.session_state["cursor_ms"]):
+        set_cursor_ms(slider_val, pause=True, sync_now=True)
 
 
 def _on_speed_change() -> None:
@@ -136,11 +141,26 @@ def _render_replay_body(
     scenario_title: str,
     *,
     is_playing_fragment: bool,
+    timeline_slot: AbstractContextManager[object] | None = None,
+    suite_runs_tuple: Sequence[RunResult] = (),
+    selected_scenario: Scenario | None = None,
+    window_start_ms: Milliseconds | None = None,
+    window_end_ms: Milliseconds | None = None,
+    clustered_k: int = 10,
+    variable_loss_mode: bool = False,
+    burst_drop_count: int | None = None,
+    changed_seqs: tuple[int, ...] = (),
 ) -> None:
     duration_ms = selected_run.settings.duration_ms
     speed = float(st.session_state["playback_speed"])
     step_mode = bool(st.session_state["step_mode"])
     tour_active = bool(st.session_state["tour_active"])
+
+    # If the user dragged the playhead slider while playing, callback paused playback:
+    # perform a full rerun so the 0.1 s timer fragment cleanly swaps to the paused fragment.
+    if is_playing_fragment and not bool(st.session_state["playing"]):
+        request_widget_sync()
+        st.rerun(scope="app")
 
     if is_playing_fragment and bool(st.session_state["playing"]):
         start_ns = cast(int | None, st.session_state["play_start_ns"])
@@ -161,7 +181,6 @@ def _render_replay_body(
                 stop_targets=stop_targets,
             )
             st.session_state["cursor_ms"] = int(new_cursor)
-            st.session_state["replay_cursor_slider"] = int(new_cursor)
             if should_stop:
                 st.session_state["playing"] = False
                 st.session_state["play_start_ns"] = None
@@ -173,13 +192,14 @@ def _render_replay_body(
     cursor_ms = Milliseconds(int(st.session_state["cursor_ms"]))
     clean_frame = frame_at(clean_run, cursor_ms)
     selected_frame = frame_at(selected_run, cursor_ms)
+    dark_mode = _is_dark_theme()
 
     svg_markup = build_replay_svg(
         clean_frame,
         selected_frame,
         selected_run,
         scenario_title=scenario_title,
-        dark=_is_dark_theme(),
+        dark=dark_mode,
     )
     lag_m = max(0, int(clean_frame.position_mm) - int(selected_frame.position_mm)) / 1_000
     svg_alt = (
@@ -190,6 +210,37 @@ def _render_replay_body(
     )
     st.image(svg_markup, width="stretch", alt=svg_alt)
 
+    # Render the synchronized shared 4-row timeline playhead inside its dedicated outside slot
+    # so both live 10 Hz playback and slider scrubbing move the shared playhead in lockstep.
+    if (
+        timeline_slot is not None
+        and suite_runs_tuple
+        and selected_scenario is not None
+        and window_start_ms is not None
+        and window_end_ms is not None
+    ):
+        timeline_svg = build_timeline_svg(
+            suite_runs_tuple,
+            cursor_ms=cursor_ms,
+            selected_scenario=selected_scenario,
+            window_start_ms=window_start_ms,
+            window_end_ms=window_end_ms,
+            clustered_k=clustered_k,
+            variable_loss_mode=variable_loss_mode,
+            burst_drop_count=burst_drop_count,
+            changed_seqs=changed_seqs,
+            dark=dark_mode,
+        )
+        with timeline_slot:
+            st.image(
+                timeline_svg,
+                width="stretch",
+                alt=(
+                    f"Full-run comparison timeline with playhead at "
+                    f"{int(cursor_ms) / 1_000:.3f} seconds."
+                ),
+            )
+
     paused_stop = cast(int | None, st.session_state.get("paused_at_stop_ms"))
     if paused_stop is not None:
         st.info(
@@ -197,6 +248,15 @@ def _render_replay_body(
             "Use Next event or Resume to continue.",
             icon=":material/pause_circle:",
         )
+
+    # Helper to jump cursor cleanly without flashing the whole page when already paused.
+    def _seek_and_refresh(target_ms: int) -> None:
+        was_playing = bool(st.session_state["playing"])
+        set_cursor_ms(target_ms, pause=True, sync_now=not was_playing)
+        if was_playing:
+            st.rerun(scope="app")
+        else:
+            st.rerun(scope="fragment")
 
     # Key-moment jump chips so first-time readers can step straight through the story.
     key_moments = _key_moments_for_run(selected_run, int(st.session_state["selected_hold_idx"]))
@@ -212,8 +272,7 @@ def _render_replay_body(
                     type="secondary",
                     icon=":material/my_location:" if is_here else None,
                 ):
-                    set_cursor_ms(m_ms, pause=True)
-                    st.rerun(scope="app")
+                    _seek_and_refresh(m_ms)
 
     # Primary transport controls.
     playing = bool(st.session_state["playing"])
@@ -237,14 +296,20 @@ def _render_replay_body(
                 st.rerun(scope="app")
             else:
                 current_t = int(st.session_state["cursor_ms"])
+                hold_idx = int(st.session_state["selected_hold_idx"])
                 win_start, _win_end = focused_window_ms(
                     selected_run,
-                    hold_index=int(st.session_state["selected_hold_idx"]),
+                    hold_index=hold_idx,
                 )
-                first_hold_start = int(default_pause_cursor_ms(selected_run))
+                hold_ivs = [iv for iv in selected_run.intervals if iv.state is ReceiverState.HOLD]
+                selected_hold_start = (
+                    int(hold_ivs[min(hold_idx, len(hold_ivs) - 1)].start_ms)
+                    if hold_ivs
+                    else int(default_pause_cursor_ms(selected_run))
+                )
                 if paused_stop is None and (
                     current_t >= int(duration_ms)
-                    or (selected_run.metrics.hold_ms > 0 and current_t == first_hold_start)
+                    or (selected_run.metrics.hold_ms > 0 and current_t == selected_hold_start)
                 ):
                     start_from = int(win_start)
                     st.session_state["cursor_ms"] = start_from
@@ -259,18 +324,15 @@ def _render_replay_body(
 
         if st.button("\u221250 ms", key="replay_step_back", icon=":material/replay_5:"):
             target = int(step_cursor_ms(cursor_ms, -50, duration_ms))
-            set_cursor_ms(target, pause=True)
-            st.rerun(scope="app")
+            _seek_and_refresh(target)
 
         if st.button("+50 ms", key="replay_step_fwd", icon=":material/forward_5:"):
             target = int(step_cursor_ms(cursor_ms, 50, duration_ms))
-            set_cursor_ms(target, pause=True)
-            st.rerun(scope="app")
+            _seek_and_refresh(target)
 
         if st.button("Prev event", key="replay_prev_event", icon=":material/skip_previous:"):
             target = int(prev_event_ms(selected_run, cursor_ms))
-            set_cursor_ms(target, pause=True)
-            st.rerun(scope="app")
+            _seek_and_refresh(target)
 
         if st.button(
             "Next event",
@@ -280,8 +342,7 @@ def _render_replay_body(
             help="Advance to the exact next send, arrival, or timeout (Shift+N).",
         ):
             target = int(next_event_ms(selected_run, cursor_ms))
-            set_cursor_ms(target, pause=True)
-            st.rerun(scope="app")
+            _seek_and_refresh(target)
 
     # Secondary row: speed, step mode, and Jump to pause / Inspect longest gap.
     with st.container(horizontal=True, vertical_alignment="center"):
@@ -305,35 +366,47 @@ def _render_replay_body(
             if st.button("Jump to pause", key="replay_jump_pause", icon=":material/flag:"):
                 hold_ivs = [iv for iv in selected_run.intervals if iv.state is ReceiverState.HOLD]
                 idx = min(int(st.session_state["selected_hold_idx"]), len(hold_ivs) - 1)
-                set_cursor_ms(int(hold_ivs[idx].start_ms), pause=True)
-                st.rerun(scope="app")
+                _seek_and_refresh(int(hold_ivs[idx].start_ms))
         elif st.button(
             "Inspect longest gap",
             key="replay_inspect_gap",
             icon=":material/search:",
             disabled=selected_run.metrics.longest_gap_ms is None,
         ):
-            set_cursor_ms(int(default_pause_cursor_ms(selected_run)), pause=True)
-            st.rerun(scope="app")
+            _seek_and_refresh(int(default_pause_cursor_ms(selected_run)))
 
-    # Playhead seek slider.
-    st.slider(
-        "Playhead time (ms)",
-        min_value=0,
-        max_value=int(duration_ms),
-        step=10,
-        key="replay_cursor_slider",
-        on_change=_on_cursor_slider_change,
-    )
+    # Playhead seek bar: show race-free progress bar while playing at 10 Hz, interactive slider
+    # when paused (avoids client-echoed slider state rewinding and self-pausing 10 Hz ticks).
+    if playing:
+        progress_frac = min(1.0, max(0.0, int(cursor_ms) / max(1, int(duration_ms))))
+        st.progress(
+            progress_frac,
+            text=(
+                f"Playhead: {int(cursor_ms) / 1_000:.3f} s / {int(duration_ms) / 1_000:.2f} s "
+                f"({speed:g}\u00d7) \u2014 click Pause to scrub"
+            ),
+        )
+    else:
+        if int(st.session_state.get("replay_cursor_slider", -1)) != int(cursor_ms):
+            st.session_state["replay_cursor_slider"] = int(cursor_ms)
+        st.slider(
+            "Playhead time (ms)",
+            min_value=0,
+            max_value=int(duration_ms),
+            step=1,
+            key="replay_cursor_slider",
+            on_change=_on_cursor_slider_change,
+        )
 
-    # Ordered list of events sharing the exact current timestamp (e.g. 11 arrivals at 5,010 ms).
+    # Ordered list of events sharing the exact current timestamp (bounded scroll for batches).
     if selected_frame.events_at_cursor:
         event_count = len(selected_frame.events_at_cursor)
         label = (
             f"Ordered events at {int(cursor_ms):,} ms ({event_count} event"
             f"{'' if event_count == 1 else 's'} processed in sequence order)"
         )
-        with st.container(border=True):
+        box_height: int | Literal["content"] = 132 if event_count > 3 else "content"
+        with st.container(border=True, height=box_height):
             st.caption(label)
             lines = [
                 f"{_event_badge(ev.kind)} `{ev.detail}`" for ev in selected_frame.events_at_cursor
@@ -346,8 +419,31 @@ def _playing_replay_fragment(
     clean_run: RunResult,
     selected_run: RunResult,
     scenario_title: str,
+    timeline_slot: AbstractContextManager[object] | None,
+    suite_runs_tuple: Sequence[RunResult],
+    selected_scenario: Scenario | None,
+    window_start_ms: Milliseconds | None,
+    window_end_ms: Milliseconds | None,
+    clustered_k: int,
+    variable_loss_mode: bool,
+    burst_drop_count: int | None,
+    changed_seqs: tuple[int, ...],
 ) -> None:
-    _render_replay_body(clean_run, selected_run, scenario_title, is_playing_fragment=True)
+    _render_replay_body(
+        clean_run,
+        selected_run,
+        scenario_title,
+        is_playing_fragment=True,
+        timeline_slot=timeline_slot,
+        suite_runs_tuple=suite_runs_tuple,
+        selected_scenario=selected_scenario,
+        window_start_ms=window_start_ms,
+        window_end_ms=window_end_ms,
+        clustered_k=clustered_k,
+        variable_loss_mode=variable_loss_mode,
+        burst_drop_count=burst_drop_count,
+        changed_seqs=changed_seqs,
+    )
 
 
 @st.fragment
@@ -355,17 +451,76 @@ def _paused_replay_fragment(
     clean_run: RunResult,
     selected_run: RunResult,
     scenario_title: str,
+    timeline_slot: AbstractContextManager[object] | None,
+    suite_runs_tuple: Sequence[RunResult],
+    selected_scenario: Scenario | None,
+    window_start_ms: Milliseconds | None,
+    window_end_ms: Milliseconds | None,
+    clustered_k: int,
+    variable_loss_mode: bool,
+    burst_drop_count: int | None,
+    changed_seqs: tuple[int, ...],
 ) -> None:
-    _render_replay_body(clean_run, selected_run, scenario_title, is_playing_fragment=False)
+    _render_replay_body(
+        clean_run,
+        selected_run,
+        scenario_title,
+        is_playing_fragment=False,
+        timeline_slot=timeline_slot,
+        suite_runs_tuple=suite_runs_tuple,
+        selected_scenario=selected_scenario,
+        window_start_ms=window_start_ms,
+        window_end_ms=window_end_ms,
+        clustered_k=clustered_k,
+        variable_loss_mode=variable_loss_mode,
+        burst_drop_count=burst_drop_count,
+        changed_seqs=changed_seqs,
+    )
 
 
 def render_replay_panel(
     clean_run: RunResult,
     selected_run: RunResult,
     scenario_title: str,
+    *,
+    timeline_slot: AbstractContextManager[object] | None = None,
+    suite_runs_tuple: Sequence[RunResult] = (),
+    selected_scenario: Scenario | None = None,
+    window_start_ms: Milliseconds | None = None,
+    window_end_ms: Milliseconds | None = None,
+    clustered_k: int = 10,
+    variable_loss_mode: bool = False,
+    burst_drop_count: int | None = None,
+    changed_seqs: tuple[int, ...] = (),
 ) -> None:
     """Render the isolated replay fragment, switching timer mode cleanly on play/pause."""
     if bool(st.session_state["playing"]):
-        _playing_replay_fragment(clean_run, selected_run, scenario_title)
+        _playing_replay_fragment(
+            clean_run,
+            selected_run,
+            scenario_title,
+            timeline_slot,
+            suite_runs_tuple,
+            selected_scenario,
+            window_start_ms,
+            window_end_ms,
+            clustered_k,
+            variable_loss_mode,
+            burst_drop_count,
+            changed_seqs,
+        )
     else:
-        _paused_replay_fragment(clean_run, selected_run, scenario_title)
+        _paused_replay_fragment(
+            clean_run,
+            selected_run,
+            scenario_title,
+            timeline_slot,
+            suite_runs_tuple,
+            selected_scenario,
+            window_start_ms,
+            window_end_ms,
+            clustered_k,
+            variable_loss_mode,
+            burst_drop_count,
+            changed_seqs,
+        )

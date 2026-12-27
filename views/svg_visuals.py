@@ -96,8 +96,8 @@ def _narrative_for_frame(
                 last_s = selected_frame.last_accepted_seq
                 last_ref = f"#{last_s}" if last_s is not None else "last update"
                 return (
-                    f"{timeout_ms} ms elapsed since {last_ref} with no fresh command — "
-                    f"watchdog expired, robot enters ON HOLD at {pos_m:.2f} m."
+                    f"{timeout_ms} ms since {last_ref} with no fresh update \u2014 "
+                    f"watchdog expired, ON HOLD at {pos_m:.2f} m."
                 )
             if tr.reason is TransitionReason.RECOVERED:
                 at_cursor_rej = [
@@ -107,18 +107,18 @@ def _narrative_for_frame(
                 ]
                 if at_cursor_rej:
                     return (
-                        f"Release batch at {cursor_ms:,} ms: {len(at_cursor_rej)} stale commands "
-                        f"(>{max_age_ms} ms) rejected; #{tr.trigger_seq} is fresh and restarts "
-                        f"motion ({lag_mm / 1_000:.2f} m behind clean)."
+                        f"At {cursor_ms:,} ms: {len(at_cursor_rej)} stale (>{max_age_ms} ms) "
+                        f"rejected; #{tr.trigger_seq} fresh \u2014 resumes "
+                        f"({lag_mm / 1_000:.2f} m lag)."
                     )
                 return (
-                    f"Fresh command #{tr.trigger_seq} accepted at {cursor_ms:,} ms — timer "
-                    f"refills to {timeout_ms} ms; robot resumes ({lag_mm / 1_000:.2f} m lag stays)."
+                    f"#{tr.trigger_seq} accepted at {cursor_ms:,} ms \u2014 timer refills to "
+                    f"{timeout_ms} ms; resumes ({lag_mm / 1_000:.2f} m lag stays)."
                 )
             if tr.reason is TransitionReason.FIRST_ACCEPTED:
                 return (
-                    f"First fresh command #{tr.trigger_seq} accepted at {cursor_ms:,} ms — "
-                    f"robot leaves WAITING and starts moving at 1.0 m/s."
+                    f"First fresh command #{tr.trigger_seq} accepted at {cursor_ms:,} ms \u2014 "
+                    "robot leaves WAITING at 1.0 m/s."
                 )
 
     # Check exact-cursor arrival batch (e.g. tie won at deadline or rejection).
@@ -139,11 +139,11 @@ def _narrative_for_frame(
         if prev_acc and cursor_ms - int(prev_acc[-1].arrival_ms) == timeout_ms:
             return (
                 f"Tie won at the deadline! #{latest_acc.seq} arrived at {cursor_ms:,} ms "
-                f"(age {int(latest_acc.age_ms)} ms) — timer refills to {timeout_ms} ms, 0 ms HOLD."
+                f"(age {int(latest_acc.age_ms)} ms) \u2014 0 ms HOLD."
             )
         return (
-            f"Command #{latest_acc.seq} accepted (age {int(latest_acc.age_ms)} ms) — "
-            f"watchdog timer resets to {timeout_ms} ms (next deadline {deadline_ms:,} ms)."
+            f"#{latest_acc.seq} accepted (age {int(latest_acc.age_ms)} ms) \u2014 "
+            f"watchdog resets to {timeout_ms} ms (deadline {deadline_ms:,} ms)."
         )
 
     at_cursor_rej = [
@@ -154,33 +154,33 @@ def _narrative_for_frame(
     if at_cursor_rej:
         r = at_cursor_rej[-1]
         return (
-            f"Command #{r.seq} rejected ({r.reason.value}, age {int(r.age_ms)} ms) — "
-            "rejected commands never reset the watchdog timer."
+            f"#{r.seq} rejected ({r.reason.value}, age {int(r.age_ms)} ms) \u2014 "
+            "rejections never reset the watchdog timer."
         )
 
     if selected_frame.state is ReceiverState.HOLD:
         if selected_frame.in_flight_stalled_seqs:
             n_held = len(selected_frame.in_flight_stalled_seqs)
             return (
-                f"ON HOLD at {pos_m:.2f} m ({lag_mm / 1_000:.2f} m behind clean) — "
-                f"{n_held} commands are delayed in the network buffer (zero drops)."
+                f"ON HOLD at {pos_m:.2f} m ({lag_mm / 1_000:.2f} m behind) \u2014 "
+                f"{n_held} command(s) delayed in transit (0 drops)."
             )
         return (
-            f"ON HOLD at {pos_m:.2f} m — robot is stopped while clean rolls ahead "
+            f"ON HOLD at {pos_m:.2f} m \u2014 stopped while clean rolls ahead "
             f"(lag now {lag_mm / 1_000:.2f} m)."
         )
 
     if selected_frame.state is ReceiverState.WAITING:
         return (
-            f"WAITING at {pos_m:.2f} m — no fresh command has reached the receiver yet "
+            f"WAITING at {pos_m:.2f} m \u2014 no fresh command has reached the receiver yet "
             f"(t = {cursor_ms:,} ms)."
         )
 
     if selected_frame.in_flight_stalled_seqs:
         n_held = len(selected_frame.in_flight_stalled_seqs)
         return (
-            f"{n_held} command(s) stalled in transit; robot still rolling on "
-            f"#{selected_frame.last_accepted_seq} with {rem_ms} ms left on the timer."
+            f"{n_held} command(s) stalled in transit; still rolling on "
+            f"#{selected_frame.last_accepted_seq} ({rem_ms} ms timer left)."
         )
 
     if (
@@ -190,14 +190,14 @@ def _narrative_for_frame(
     ):
         last_drop = selected_frame.dropped_so_far_seqs[-1]
         return (
-            f"Command #{last_drop} lost; robot still moving on #{selected_frame.last_accepted_seq} "
+            f"#{last_drop} lost; robot still rolling on #{selected_frame.last_accepted_seq} "
             f"while watchdog counts down ({rem_ms} ms left)."
         )
 
     if lag_mm > 0:
         return (
-            f"Both robots moving at 1.0 m/s (last #{selected_frame.last_accepted_seq}) — "
-            f"the {lag_mm / 1_000:.2f} m gap stays open because speed is capped at 1.0 m/s."
+            f"Both robots moving at 1.0 m/s (last #{selected_frame.last_accepted_seq}) \u2014 "
+            f"the {lag_mm / 1_000:.2f} m gap stays open."
         )
     return (
         f"Moving smoothly at 1.0 m/s (last accepted #{selected_frame.last_accepted_seq}, "
@@ -297,19 +297,31 @@ def build_replay_svg(
             f'  <text x="279" y="121" text-anchor="middle" font-family="{font_mono}" '
             f'font-size="10.5" fill="{pal["muted"]}">age {escape(rej_ages)}</text>'
         )
-        # Accepted fresh gate card (right-center)
-        acc_cls = "pulse-ok" if animate else ""
+        # Accepted fresh gate card (right-center) — guard zero-accepted batches cleanly.
+        if accepted_batch:
+            acc_cls = "pulse-ok" if animate else ""
+            acc_bg = pal["moving_bg"]
+            acc_fg = pal["moving"]
+            acc_hdr = f"\u2713 {len(accepted_batch)} FRESH (\u2264{max_age_ms} ms) ACCEPTED"
+            acc_sub = f"Motion resumes \u00b7 timer = {timeout_ms} ms"
+            acc_body = acc_text
+        else:
+            acc_cls = "pulse-warn" if animate else ""
+            acc_bg = pal["hold_bg"]
+            acc_fg = pal["hold"]
+            acc_hdr = f"0 FRESH (\u2264{max_age_ms} ms) ACCEPTED"
+            acc_sub = "No fresh command \u2014 stays ON HOLD"
+            acc_body = "None"
+
         link_elements.append(
-            f'  <rect x="396" y="64" width="194" height="72" rx="8" fill="{pal["moving_bg"]}" '
-            f'stroke="{pal["moving"]}" stroke-width="1.8" class="{acc_cls}"/>'
+            f'  <rect x="396" y="64" width="194" height="72" rx="8" fill="{acc_bg}" '
+            f'stroke="{acc_fg}" stroke-width="1.8" class="{acc_cls}"/>'
             f'  <text x="493" y="83" text-anchor="middle" font-family="{font_sans}" '
-            f'font-size="11" font-weight="700" fill="{pal["moving"]}">'
-            f"\u2713 {len(accepted_batch)} FRESH (\u2264{max_age_ms} ms) ACCEPTED</text>"
+            f'font-size="11" font-weight="700" fill="{acc_fg}">{escape(acc_hdr)}</text>'
             f'  <text x="493" y="103" text-anchor="middle" font-family="{font_mono}" '
-            f'font-size="11.5" font-weight="600" fill="{pal["text"]}">{escape(acc_text)}</text>'
+            f'font-size="11.5" font-weight="600" fill="{pal["text"]}">{escape(acc_body)}</text>'
             f'  <text x="493" y="121" text-anchor="middle" font-family="{font_sans}" '
-            f'font-size="10.5" font-weight="600" fill="{pal["moving"]}">'
-            f"Motion resumes \u00b7 timer = {timeout_ms} ms</text>"
+            f'font-size="10.5" font-weight="600" fill="{acc_fg}">{escape(acc_sub)}</text>'
         )
     elif selected_frame.in_flight_stalled_seqs:
         # Show the stacked Network Delay Queue visually!
@@ -437,82 +449,136 @@ def build_replay_svg(
         if selected_frame.time_since_acceptance_ms is not None
         else "Waiting for first arrival"
     )
-    timer_caption = (
-        f"Watchdog timer: {rem_ms} / {timeout_ms} ms remaining"
-        if not is_hold
-        else f"Watchdog timer: 0 / {timeout_ms} ms — EXPIRED"
-    )
+    if is_hold:
+        timer_caption = f"Watchdog timer: 0 / {timeout_ms} ms \u2014 EXPIRED"
+    elif selected_frame.state is ReceiverState.WAITING:
+        timer_caption = f"Watchdog timer: waiting for first fresh command ({timeout_ms} ms budget)"
+    else:
+        timer_caption = f"Watchdog timer: {rem_ms} / {timeout_ms} ms remaining"
 
-    # --- Physical Motion Track Arena (y: 204..332) ---
+    # --- Physical Motion Track Arena with dynamic zoomed camera (y: 196..332) ---
+    # Zoom into a rolling window around the active robots so even 0.05 m - 0.40 m lag is crystal
+    # clear, while showing a compact 0-10 m run-progress minimap bar above the track.
     track_x0 = 114.0
     track_x1 = 648.0
     track_w = track_x1 - track_x0
-    clean_x = track_x0 + (clean_pos_mm / max_pos_mm) * track_w
-    tested_x = track_x0 + (tested_pos_mm / max_pos_mm) * track_w
 
-    # Distance ruler ticks (0 m .. 10 m).
+    lo_pos = min(clean_pos_mm, tested_pos_mm)
+    hi_pos = max(clean_pos_mm, tested_pos_mm)
+    needed_span = (hi_pos - lo_pos) + 600
+    cam_span = min(max_pos_mm, max(1_600, ((needed_span + 399) // 400) * 400))
+    center_mm = (lo_pos + hi_pos) // 2
+    cam_min_mm = max(0, min(max_pos_mm - cam_span, ((center_mm - cam_span // 2) // 200) * 200))
+    cam_max_mm = min(max_pos_mm, cam_min_mm + cam_span)
+    cam_span_f = float(max(1, cam_max_mm - cam_min_mm))
+
+    def track_x_of(pos_mm: int) -> float:
+        return track_x0 + ((pos_mm - cam_min_mm) / cam_span_f) * track_w
+
+    clean_x = track_x_of(clean_pos_mm)
+    tested_x = track_x_of(tested_pos_mm)
+
+    # Compact 0..10 m minimap showing camera viewport & robot position along the full track.
+    mini_x0 = 266.0
+    mini_w = 210.0
+    mini_cam_x = mini_x0 + (cam_min_mm / max_pos_mm) * mini_w
+    mini_cam_w = max(8.0, ((cam_max_mm - cam_min_mm) / max_pos_mm) * mini_w)
+    mini_rob_x = mini_x0 + (tested_pos_mm / max_pos_mm) * mini_w
+    cam_label = f"Track camera: {cam_min_mm / 1_000:.2f}\u2013{cam_max_mm / 1_000:.2f} m"
+    lag_text = f"Lag behind clean: {lag_mm / 1_000:.2f} m"
+    lag_color = pal["hold"] if lag_mm > 0 else pal["muted"]
+
+    minimap_svg = (
+        f'  <text x="18" y="206" font-family="{font_sans}" font-size="10.5" font-weight="600" '
+        f'fill="{pal["muted"]}">{escape(cam_label)}</text>'
+        f'  <text x="{mini_x0 - 6:.1f}" y="206" text-anchor="end" font-family="{font_mono}" '
+        f'font-size="9.5" fill="{pal["muted"]}">0m</text>'
+        f'  <rect x="{mini_x0:.1f}" y="199" width="{mini_w:.1f}" height="7" rx="3.5" '
+        f'fill="{pal["panel_alt"]}" stroke="{pal["border"]}" stroke-width="1"/>'
+        f'  <rect x="{mini_cam_x:.1f}" y="199" width="{mini_cam_w:.1f}" height="7" rx="3.5" '
+        f'fill="{pal["playhead_bg"]}" stroke="{pal["playhead"]}" stroke-width="1.2"/>'
+        f'  <circle cx="{mini_rob_x:.1f}" cy="202.5" r="3" fill="{state_color}"/>'
+        f'  <text x="{mini_x0 + mini_w + 6:.1f}" y="206" font-family="{font_mono}" '
+        f'font-size="9.5" fill="{pal["muted"]}">{max_pos_mm / 1_000:.0f}m</text>'
+        f'  <text x="742" y="206" text-anchor="end" font-family="{font_mono}" '
+        f'font-size="10.5" font-weight="700" fill="{lag_color}">{escape(lag_text)}</text>'
+    )
+
+    # Distance ruler ticks across the zoomed camera window (5 evenly spaced marks).
     ruler_svg: list[str] = []
-    max_metres = max(1, duration_ms // 1_000)
-    step_m = 2 if max_metres >= 6 else 1
-    for m_val in range(0, max_metres + 1, step_m):
-        rx = track_x0 + ((m_val * 1_000) / max_pos_mm) * track_w
+    for i_tick in range(5):
+        t_mm = cam_min_mm + round((cam_max_mm - cam_min_mm) * i_tick / 4.0)
+        rx = track_x_of(t_mm)
         ruler_svg.append(
-            f'  <line x1="{rx:.1f}" y1="216" x2="{rx:.1f}" y2="306" '
+            f'  <line x1="{rx:.1f}" y1="224" x2="{rx:.1f}" y2="306" '
             f'stroke="{pal["grid"]}" stroke-width="1"/>'
-            f'  <text x="{rx:.1f}" y="212" text-anchor="middle" font-family="{font_mono}" '
-            f'font-size="10" fill="{pal["muted"]}">{m_val} m</text>'
+            f'  <text x="{rx:.1f}" y="220" text-anchor="middle" font-family="{font_mono}" '
+            f'font-size="9.5" fill="{pal["muted"]}">{t_mm / 1_000:.2f} m</text>'
         )
 
     # Pin markers for every HOLD that has already started (at_ms <= cursor_ms) — strict U02!
+    # Show only pins within the visible camera window and deduplicate close pins to avoid overlap.
     hold_pins_svg: list[str] = []
+    drawn_pin_xs: list[float] = []
     for tr in selected_frame.visible_transitions:
         if tr.reason is TransitionReason.TIMEOUT:
-            hx = track_x0 + (int(tr.position_mm) / max_pos_mm) * track_w
+            pos_val = int(tr.position_mm)
+            if not (cam_min_mm <= pos_val <= cam_max_mm):
+                continue
+            hx = track_x_of(pos_val)
+            if any(abs(hx - prev_x) < 76.0 for prev_x in drawn_pin_xs):
+                continue
+            drawn_pin_xs.append(hx)
+            lbl_hx = max(track_x0 + 44.0, min(track_x1 - 44.0, hx))
             hold_pins_svg.append(
-                f'  <line x1="{hx:.1f}" y1="274" x2="{hx:.1f}" y2="314" '
-                f'stroke="{pal["hold"]}" stroke-width="1.5" stroke-dasharray="3,2"/>'
-                f'  <polygon points="{hx:.1f},308 {hx - 4.5:.1f},315 {hx + 4.5:.1f},315" '
+                f'  <line x1="{hx:.1f}" y1="296" x2="{hx:.1f}" y2="311" '
+                f'stroke="{pal["hold"]}" stroke-width="1.5" stroke-dasharray="2,2"/>'
+                f'  <polygon points="{hx:.1f},308 {hx - 4:.1f},314 {hx + 4:.1f},314" '
                 f'fill="{pal["hold"]}"/>'
-                f'  <text x="{hx:.1f}" y="327" text-anchor="middle" font-family="{font_mono}" '
+                f'  <text x="{lbl_hx:.1f}" y="326" text-anchor="middle" font-family="{font_mono}" '
                 f'font-size="9.5" font-weight="600" fill="{pal["hold"]}">'
-                f"HOLD @ {int(tr.position_mm) / 1_000:.2f} m</text>"
+                f"HOLD @ {pos_val / 1_000:.2f} m</text>"
             )
 
-    # Lag dimension bracket between tested robot and clean reference.
+    # Lag dimension bracket between tested robot and clean reference (clean lane y = 256).
     lag_bracket_svg = ""
-    if clean_x - tested_x > 2.5:
+    gap_px = clean_x - tested_x
+    if gap_px > 2.5:
         mid_x = (clean_x + tested_x) / 2.0
-        lbl_x = max(track_x0 + 46.0, min(track_x1 - 46.0, mid_x))
+        # If the gap is narrower than the pill, offset the pill cleanly to the right of clean_x
+        # so it never collides with the robot's antenna beacon.
+        if gap_px >= 96.0:
+            lbl_x = max(track_x0 + 44.0, min(track_x1 - 44.0, mid_x))
+            leader_svg = ""
+        else:
+            lbl_x = min(track_x1 - 44.0, clean_x + 56.0)
+            leader_svg = (
+                f'  <line x1="{clean_x:.1f}" y1="255" x2="{lbl_x - 42:.1f}" y2="255" '
+                f'stroke="{pal["hold"]}" stroke-width="1.2" stroke-dasharray="2,2"/>'
+            )
         lag_bracket_svg = (
-            f'  <rect x="{tested_x:.1f}" y="232" width="{clean_x - tested_x:.1f}" height="62" '
+            f'  <rect x="{tested_x:.1f}" y="232" width="{gap_px:.1f}" height="62" '
             f'fill="{pal["hold"]}" opacity="0.11"/>'
-            f'  <line x1="{tested_x:.1f}" y1="262" x2="{clean_x:.1f}" y2="262" '
+            f'  <line x1="{tested_x:.1f}" y1="255" x2="{clean_x:.1f}" y2="255" '
             f'stroke="{pal["hold"]}" stroke-width="2" stroke-dasharray="4,2"/>'
-            f'  <line x1="{tested_x:.1f}" y1="256" x2="{tested_x:.1f}" y2="268" '
+            f'  <line x1="{tested_x:.1f}" y1="250" x2="{tested_x:.1f}" y2="260" '
             f'stroke="{pal["hold"]}" stroke-width="2"/>'
-            f'  <line x1="{clean_x:.1f}" y1="256" x2="{clean_x:.1f}" y2="268" '
+            f'  <line x1="{clean_x:.1f}" y1="250" x2="{clean_x:.1f}" y2="260" '
             f'stroke="{pal["hold"]}" stroke-width="2"/>'
-            f'  <rect x="{lbl_x - 42:.1f}" y="252" width="84" height="18" rx="4" '
-            f'fill="{pal["hold_bg"]}" stroke="{pal["hold"]}" stroke-width="1"/>'
-            f'  <text x="{lbl_x:.1f}" y="264.5" text-anchor="middle" font-family="{font_mono}" '
+            f"{leader_svg}"
+            f'  <rect x="{lbl_x - 42:.1f}" y="246" width="84" height="18" rx="4" '
+            f'fill="{pal["hold_bg"]}" stroke="{pal["hold"]}" stroke-width="1.1"/>'
+            f'  <text x="{lbl_x:.1f}" y="258.5" text-anchor="middle" font-family="{font_mono}" '
             f'font-size="10.5" font-weight="700" fill="{pal["hold"]}">'
             f"\u2212{lag_mm / 1_000:.2f} m lag</text>"
         )
 
-    # Robot silhouette with animated wheel spokes while MOVING and brake chocks when ON HOLD.
+    # Robot silhouette with deterministic physics-driven wheel rotation (no 10 Hz reset jitter!)
+    # and brake chock when ON HOLD.
     wheel_l_x = tested_x - 9.0
     wheel_r_x = tested_x + 9.0
     wheel_y = 294.0
-    wheel_anim_l = (
-        f' class="wheel-spin" style="transform-origin: {wheel_l_x:.1f}px {wheel_y:.1f}px;"'
-        if (animate and is_moving)
-        else ""
-    )
-    wheel_anim_r = (
-        f' class="wheel-spin" style="transform-origin: {wheel_r_x:.1f}px {wheel_y:.1f}px;"'
-        if (animate and is_moving)
-        else ""
-    )
+    spoke_deg = (tested_pos_mm * 2) % 360
     beacon_cls = "pulse-warn" if (animate and is_hold) else ""
     motion_lines = ""
     if is_moving and tested_x > track_x0 + 22:
@@ -537,8 +603,6 @@ def build_replay_svg(
         )
 
     narrative = _narrative_for_frame(clean_frame, selected_frame, selected_result)
-    lag_text = f"Lag behind clean: {lag_mm / 1_000:.2f} m"
-    lag_color = pal["hold"] if lag_mm > 0 else pal["muted"]
 
     title_safe = escape(
         f"{scenario_title} at {cursor_ms / 1_000:.3f} s: "
@@ -550,15 +614,13 @@ def build_replay_svg(
     @keyframes linkFlow { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
     @keyframes pulseWarn { 0%, 100% { opacity: 1; } 50% { opacity: 0.52; } }
     @keyframes pulseOk { 0%, 100% { opacity: 1; } 50% { opacity: 0.78; } }
-    @keyframes wheelSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes pingRing { 0% { r: 4; opacity: 0.75; } 100% { r: 13; opacity: 0; } }
     .link-flow { animation: linkFlow 0.9s linear infinite; }
     .pulse-warn { animation: pulseWarn 1.1s ease-in-out infinite; }
     .pulse-ok { animation: pulseOk 1.4s ease-in-out infinite; }
-    .wheel-spin { animation: wheelSpin 0.85s linear infinite; }
     .ping-ring { animation: pingRing 1.2s ease-out infinite; }
     @media (prefers-reduced-motion: reduce) {
-      .link-flow, .pulse-warn, .pulse-ok, .wheel-spin, .ping-ring { animation: none !important; }
+      .link-flow, .pulse-warn, .pulse-ok, .ping-ring { animation: none !important; }
     }
   </style>"""
 
@@ -633,7 +695,8 @@ def build_replay_svg(
             else ""
         ),
         *tick_lines,
-        # Ruler gridlines & physical motion tracks
+        # Minimap, ruler gridlines, & physical motion tracks
+        minimap_svg,
         *ruler_svg,
         lag_bracket_svg,
         # Clean Reference Track (y = 236)
@@ -671,18 +734,22 @@ def build_replay_svg(
         f'stroke="{pal["robot_stroke"]}" stroke-width="1.5"/>',
         f'  <circle cx="{tested_x + 7:.1f}" cy="267" r="3.5" fill="{state_color}" '
         f'stroke="{pal["robot_stroke"]}" stroke-width="1" class="{beacon_cls}"/>',
-        # Wheels with spoke crossbars that spin when MOVING
-        f"  <g{wheel_anim_l}>"
+        # Wheels with deterministic distance-coupled spoke rotation (freezes cleanly on HOLD)
+        f'  <g transform="rotate({spoke_deg} {wheel_l_x:.1f} {wheel_y:.1f})">'
         f'<circle cx="{wheel_l_x:.1f}" cy="{wheel_y:.1f}" r="4.5" fill="{pal["wheel"]}" '
         f'stroke="{pal["robot_stroke"]}" stroke-width="1.3"/>'
         f'<line x1="{wheel_l_x - 3:.1f}" y1="{wheel_y:.1f}" x2="{wheel_l_x + 3:.1f}" '
         f'y2="{wheel_y:.1f}" stroke="{pal["bg"]}" stroke-width="1.2"/>'
+        f'<line x1="{wheel_l_x:.1f}" y1="{wheel_y - 3:.1f}" x2="{wheel_l_x:.1f}" '
+        f'y2="{wheel_y + 3:.1f}" stroke="{pal["bg"]}" stroke-width="1.2"/>'
         f"</g>",
-        f"  <g{wheel_anim_r}>"
+        f'  <g transform="rotate({spoke_deg} {wheel_r_x:.1f} {wheel_y:.1f})">'
         f'<circle cx="{wheel_r_x:.1f}" cy="{wheel_y:.1f}" r="4.5" fill="{pal["wheel"]}" '
         f'stroke="{pal["robot_stroke"]}" stroke-width="1.3"/>'
         f'<line x1="{wheel_r_x - 3:.1f}" y1="{wheel_y:.1f}" x2="{wheel_r_x + 3:.1f}" '
         f'y2="{wheel_y:.1f}" stroke="{pal["bg"]}" stroke-width="1.2"/>'
+        f'<line x1="{wheel_r_x:.1f}" y1="{wheel_y - 3:.1f}" x2="{wheel_r_x:.1f}" '
+        f'y2="{wheel_y + 3:.1f}" stroke="{pal["bg"]}" stroke-width="1.2"/>'
         f"</g>",
         f'  <text x="742" y="298" text-anchor="end" font-family="{font_mono}" font-size="14" '
         f'font-weight="700" fill="{pal["text"]}">{tested_pos_mm / 1_000:.2f} m</text>',
@@ -691,8 +758,6 @@ def build_replay_svg(
         f'stroke="{pal["border"]}" stroke-width="1"/>',
         f'  <text x="24" y="354" font-family="{font_sans}" font-size="11.5" font-weight="500" '
         f'fill="{pal["text"]}">{escape(narrative)}</text>',
-        f'  <text x="738" y="325" text-anchor="end" font-family="{font_mono}" '
-        f'font-size="10.5" font-weight="600" fill="{lag_color}">{escape(lag_text)}</text>',
         "</svg>",
     ]
     return "\n".join(line for line in parts if line)
@@ -706,6 +771,8 @@ def build_timeline_svg(
     window_start_ms: Milliseconds,
     window_end_ms: Milliseconds,
     clustered_k: int,
+    variable_loss_mode: bool = False,
+    burst_drop_count: int | None = None,
     changed_seqs: tuple[int, ...] = (),
     dark: bool = False,
 ) -> str:
@@ -719,7 +786,7 @@ def build_timeline_svg(
     font_mono = "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace"
 
     plot_x0 = 205.0
-    plot_x1 = 626.0
+    plot_x1 = 602.0
     plot_w = plot_x1 - plot_x0
     row_h = 48
     top_y = 58
@@ -751,9 +818,15 @@ def build_timeline_svg(
         ry = top_y + idx * row_h
         is_selected = run.settings.scenario is selected_scenario
         if run.settings.scenario is Scenario.BURST:
-            short_label, _ = clustered_label(clustered_k)
-            if len(short_label) > 22:
-                short_label = f"Clustered (k = {clustered_k})"
+            if variable_loss_mode:
+                drops_n = (
+                    burst_drop_count if burst_drop_count is not None else run.metrics.lost_commands
+                )
+                short_label = f"Variable burst ({drops_n} drops)"
+            else:
+                short_label, _ = clustered_label(clustered_k)
+                if len(short_label) > 22:
+                    short_label = f"Clustered (k = {clustered_k})"
         elif run.settings.scenario is Scenario.SCATTERED:
             short_label = "Scattered"
         elif run.settings.scenario is Scenario.DELAY_STALL:
@@ -767,10 +840,18 @@ def build_timeline_svg(
         font_w = "700" if is_selected else "600"
 
         loss_pct = (run.metrics.lost_commands / run.metrics.command_count) * 100.0
+        loss_str = f"{loss_pct:.0f}%" if loss_pct == int(loss_pct) else f"{loss_pct:.1f}%"
         hold_ms_i = int(run.metrics.hold_ms)
         verdict_txt = run.link_verdict.value
-        verdict_col = pal["moving"] if verdict_txt == "Met" else pal["hold"]
-        verdict_bg = pal["moving_bg"] if verdict_txt == "Met" else pal["hold_bg"]
+        if verdict_txt == "Met":
+            verdict_col = pal["moving"]
+            verdict_bg = pal["moving_bg"]
+        elif verdict_txt == "No connection":
+            verdict_col = pal["lost"]
+            verdict_bg = pal["lost_bg"]
+        else:
+            verdict_col = pal["hold"]
+            verdict_bg = pal["hold_bg"]
 
         rows_svg.append(
             f'  <rect x="8" y="{ry}" width="744" height="{row_h - 5}" rx="6" '
@@ -787,7 +868,7 @@ def build_timeline_svg(
         )
         rows_svg.append(
             f'  <text x="20" y="{ry + 35}" font-family="{font_mono}" font-size="10.5" '
-            f'fill="{pal["muted"]}">Loss {loss_pct:.0f}% \u00b7 '
+            f'fill="{pal["muted"]}">Loss {loss_str} \u00b7 '
             f"{int(run.metrics.final_position_mm) / 1_000:.2f} m</text>"
         )
 
@@ -850,17 +931,19 @@ def build_timeline_svg(
                 f'rx="2" fill="{fill}" stroke="{iv_stroke}" stroke-width="1"/>'
             )
 
-        # Right-side HOLD + Link verdict pill (instant 10-second comparison).
+        # Right-side HOLD + Link verdict pill (wide enough for "No connection" without overflow).
+        pill_font_size = "9" if len(verdict_txt) > 8 else "10.5"
         rows_svg.append(
-            f'  <text x="688" y="{ry + 25}" text-anchor="end" font-family="{font_mono}" '
+            f'  <text x="664" y="{ry + 25}" text-anchor="end" font-family="{font_mono}" '
             f'font-size="11.5" font-weight="700" '
             f'fill="{pal["hold"] if hold_ms_i > 0 else pal["text"]}">{hold_ms_i} ms</text>'
         )
         rows_svg.append(
-            f'  <rect x="696" y="{ry + 11}" width="50" height="20" rx="5" fill="{verdict_bg}" '
+            f'  <rect x="672" y="{ry + 11}" width="74" height="20" rx="5" fill="{verdict_bg}" '
             f'stroke="{verdict_col}" stroke-width="1.1"/>'
-            f'  <text x="721" y="{ry + 24.5}" text-anchor="middle" font-family="{font_sans}" '
-            f'font-size="10.5" font-weight="700" fill="{verdict_col}">{escape(verdict_txt)}</text>'
+            f'  <text x="709" y="{ry + 24.5}" text-anchor="middle" font-family="{font_sans}" '
+            f'font-size="{pill_font_size}" font-weight="700" fill="{verdict_col}">'
+            f"{escape(verdict_txt)}</text>"
         )
 
     cursor_i = int(cursor_ms)
@@ -911,9 +994,9 @@ def build_timeline_svg(
         f'<tspan fill="{pal["moving"]}" font-weight="700">\u25ac</tspan> Moving  '
         f'<tspan fill="{pal["hold"]}" font-weight="700">\u25a4</tspan> On hold'
         f"</text>",
-        f'  <text x="688" y="21.5" text-anchor="end" font-family="{font_sans}" font-size="10.5" '
+        f'  <text x="664" y="21.5" text-anchor="end" font-family="{font_sans}" font-size="10.5" '
         f'font-weight="600" fill="{pal["muted"]}">HOLD</text>',
-        f'  <text x="721" y="21.5" text-anchor="middle" font-family="{font_sans}" font-size="10.5" '
+        f'  <text x="709" y="21.5" text-anchor="middle" font-family="{font_sans}" font-size="10.5" '
         f'font-weight="600" fill="{pal["muted"]}">Link</text>',
         *grid_svg,
         *rows_svg,

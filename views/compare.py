@@ -37,19 +37,11 @@ from views.state import (
     reset_to_default_example,
     set_cursor_ms,
 )
-from views.svg_visuals import build_timeline_svg
 
 MEDIA_DIR: Path = REPO_ROOT / "media"
 DEMO_MP4_PATH: Path = MEDIA_DIR / "robot-link-demo-12s.mp4"
 DEMO_VTT_PATH: Path = MEDIA_DIR / "robot-link-demo-12s.vtt"
 DEMO_STILL_PATH: Path = MEDIA_DIR / "robot-link-comparison.png"
-
-
-def _is_dark_theme() -> bool:
-    try:
-        return st.context.theme.type == "dark"
-    except Exception:
-        return False
 
 
 def _scenario_display_name(
@@ -535,16 +527,54 @@ def render_compare_view(mode: AppMode) -> None:
         burst_drop_count=burst_drops,
     )
 
-    # Top two-column workspace: Motion replay card (left) + Test settings card (right).
-    # Create st.card outside the replay fragment so both cards stretch evenly in the row.
-    col_replay, col_controls = st.columns([2.2, 1.0], gap="medium")
+    # Reserve top two-column workspace AND shared timeline section in visual order so the
+    # replay fragment can update BOTH Motion replay AND the 4-row shared timeline playhead
+    # in lockstep on every 10 Hz tick and slider scrub (discontiguous outside container).
+    top_row = st.container()
+    col_replay, col_controls = top_row.columns([2.2, 1.0], gap="medium")
 
-    with col_replay.card(
-        f"Motion replay · {scenario_title}",
-        icon=":material/smart_toy:",
-        caption="At playhead — shows only commands and arrivals up to the current cursor",
-    ):
-        render_replay_panel(clean_run, selected_run, scenario_title)
+    timeline_section = st.container()
+    with timeline_section:
+        st.space("small")
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            selected_row = st.segmented_control(
+                "Inspect scenario (preserves playhead time)",
+                options=list(available_scenarios),
+                required=True,
+                wrap=True,
+                format_func=lambda s: _scenario_display_name(
+                    s,
+                    k_losses,
+                    variable_loss_mode=variable_loss_mode,
+                    burst_drop_count=burst_drops,
+                ),
+                key="compare_scenario_select",
+            )
+            if selected_row is not None and selected_row is not selected_scenario:
+                st.session_state["selected_scenario"] = selected_row
+                st.session_state["selected_hold_idx"] = 0
+                st.rerun()
+
+            zoom_choice = st.segmented_control(
+                "Timeline scale",
+                options=["Full run", "Focused around pause"],
+                required=True,
+                wrap=True,
+                key="timeline_zoom_control",
+            )
+            if zoom_choice is not None and zoom_choice != st.session_state["timeline_zoom"]:
+                st.session_state["timeline_zoom"] = zoom_choice
+
+        timeline_slot = st.container()
+
+    if st.session_state["timeline_zoom"] == "Focused around pause":
+        w_start, w_end = focused_window_ms(
+            selected_run,
+            hold_index=int(st.session_state["selected_hold_idx"]),
+        )
+    else:
+        w_start = Milliseconds(0)
+        w_end = selected_run.settings.duration_ms
 
     settings_caption = (
         "Replaying a variable-loss case alongside Clean"
@@ -714,64 +744,26 @@ def render_compare_view(mode: AppMode) -> None:
             icon=":material/archive:",
         )
 
-    # Full-run shared timeline + scenario selector.
-    st.space("small")
-    with st.container(horizontal=True, vertical_alignment="bottom"):
-        selected_row = st.segmented_control(
-            "Inspect scenario (preserves playhead time)",
-            options=list(available_scenarios),
-            required=True,
-            wrap=True,
-            format_func=lambda s: _scenario_display_name(
-                s,
-                k_losses,
-                variable_loss_mode=variable_loss_mode,
-                burst_drop_count=burst_drops,
-            ),
-            key="compare_scenario_select",
-        )
-        if selected_row is not None and selected_row is not selected_scenario:
-            st.session_state["selected_scenario"] = selected_row
-            st.session_state["selected_hold_idx"] = 0
-            st.rerun()
-
-        zoom_choice = st.segmented_control(
-            "Timeline scale",
-            options=["Full run", "Focused around pause"],
-            required=True,
-            wrap=True,
-            key="timeline_zoom_control",
-        )
-        if zoom_choice is not None and zoom_choice != st.session_state["timeline_zoom"]:
-            st.session_state["timeline_zoom"] = zoom_choice
-
-    if st.session_state["timeline_zoom"] == "Focused around pause":
-        w_start, w_end = focused_window_ms(
+    # Render Motion replay card + synchronized timeline playhead inside the isolated fragment.
+    with col_replay.card(
+        f"Motion replay · {scenario_title}",
+        icon=":material/smart_toy:",
+        caption="At playhead — shows only commands and arrivals up to the current cursor",
+    ):
+        render_replay_panel(
+            clean_run,
             selected_run,
-            hold_index=int(st.session_state["selected_hold_idx"]),
+            scenario_title,
+            timeline_slot=timeline_slot,
+            suite_runs_tuple=current_suite_tuple(),
+            selected_scenario=selected_scenario,
+            window_start_ms=w_start,
+            window_end_ms=w_end,
+            clustered_k=k_losses,
+            variable_loss_mode=variable_loss_mode,
+            burst_drop_count=burst_drops,
+            changed_seqs=cast(tuple[int, ...], st.session_state.get("changed_seqs", ())),
         )
-    else:
-        w_start = Milliseconds(0)
-        w_end = selected_run.settings.duration_ms
-
-    timeline_svg = build_timeline_svg(
-        current_suite_tuple(),
-        cursor_ms=Milliseconds(int(st.session_state["cursor_ms"])),
-        selected_scenario=selected_scenario,
-        window_start_ms=w_start,
-        window_end_ms=w_end,
-        clustered_k=min(10, max(1, burst_drops)) if variable_loss_mode else k_losses,
-        changed_seqs=cast(tuple[int, ...], st.session_state.get("changed_seqs", ())),
-        dark=_is_dark_theme(),
-    )
-    st.image(
-        timeline_svg,
-        width="stretch",
-        alt=(
-            f"Full-run comparison timeline with playhead at "
-            f"{int(st.session_state['cursor_ms']) / 1_000:.3f} seconds."
-        ),
-    )
 
     # Accessible comparison table (must stay first dataframe on Compare for U01/U04).
     summary_rows = []

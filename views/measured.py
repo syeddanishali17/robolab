@@ -33,18 +33,36 @@ def _cached_slow_link_followup(
     return simulate_slow_link_followup(summary, delivery_target_ms=Milliseconds(25))
 
 
-def _build_measured_heatmap(cells_df: pd.DataFrame) -> alt.LayerChart | alt.FacetChart:
+def _is_dark_theme() -> bool:
+    try:
+        return st.context.theme.type == "dark"
+    except Exception:
+        return False
+
+
+def _build_measured_heatmap(
+    cells_df: pd.DataFrame,
+    *,
+    selected_site: str,
+    selected_rate: int,
+    dark: bool = False,
+) -> alt.LayerChart | alt.FacetChart:
     cell_select = alt.selection_point(
         name="measured_cell",
         fields=["site", "target_mbps"],
         on="click",
         clear=False,
     )
+    tile_stroke = "#111820" if dark else "#FFFFFF"
+    ring_color = "#FFB452" if dark else "#1F5FBF"
+    empty_text_color = "#E6EDF3" if dark else "#17212B"
+
     base = alt.Chart(cells_df).encode(
         x=alt.X(
             "target_mbps:O",
             sort=list(EXPECTED_RATES_MBPS),
             title="Target traffic rate (Mbps) [Measured campaign]",
+            axis=alt.Axis(labelAngle=0),
         ),
         y=alt.Y(
             "site:O",
@@ -60,27 +78,34 @@ def _build_measured_heatmap(cells_df: pd.DataFrame) -> alt.LayerChart | alt.Face
             alt.Tooltip("peaks_above_100:Q", title="Valid peaks > 100 ms"),
         ],
     )
-    rects = (
-        base.mark_rect(stroke="#FFFFFF", strokeWidth=1.5)
-        .encode(
-            color=alt.Color(
-                "mean_avg_ms:Q",
-                title="Mean delay (ms)",
-                scale=alt.Scale(scheme="blues", domain=[0, 40]),
-            ),
-            opacity=alt.condition(cell_select, alt.value(1.0), alt.value(0.88)),
-        )
-        .add_params(cell_select)
+    rects = base.mark_rect(stroke=tile_stroke, strokeWidth=1.5).encode(
+        color=alt.Color(
+            "mean_avg_ms:Q",
+            title="Mean delay (ms)",
+            scale=alt.Scale(scheme="blues", domain=[0, 40]),
+        ),
+        opacity=alt.condition(cell_select, alt.value(1.0), alt.value(0.88)),
     )
     labels = base.mark_text(fontSize=11, font="monospace").encode(
         text=alt.Text("cell_label:N"),
-        color=alt.condition(
-            alt.datum.mean_avg_ms >= 22,
-            alt.value("#FFFFFF"),
-            alt.value("#17212B"),
-        ),
+        color=alt.when(~alt.expr.isValid(alt.datum.mean_avg_ms))
+        .then(alt.value(empty_text_color))
+        .when(alt.datum.mean_avg_ms >= 22)
+        .then(alt.value("#FFFFFF"))
+        .otherwise(alt.value("#17212B")),
     )
-    return alt.layer(rects, labels).properties(height=340)
+    selected_df = cells_df[
+        (cells_df["site"] == selected_site) & (cells_df["target_mbps"] == selected_rate)
+    ]
+    highlight = (
+        alt.Chart(selected_df)
+        .mark_rect(fill="none", stroke=ring_color, strokeWidth=3)
+        .encode(
+            x=alt.X("target_mbps:O", sort=list(EXPECTED_RATES_MBPS)),
+            y=alt.Y("site:O", sort=[f"Q{q}" for q in EXPECTED_SITES]),
+        )
+    )
+    return alt.layer(rects, labels, highlight).add_params(cell_select).properties(height=340)
 
 
 def render_measured_view() -> None:
@@ -171,7 +196,17 @@ def render_measured_view() -> None:
         ]
     )
 
-    chart = _build_measured_heatmap(cells_df)
+    st.session_state.setdefault("measured_site_select", 1)
+    st.session_state.setdefault("measured_rate_select", 50)
+    cur_q = int(st.session_state["measured_site_select"])
+    cur_rate = int(st.session_state["measured_rate_select"])
+
+    chart = _build_measured_heatmap(
+        cells_df,
+        selected_site=f"Q{cur_q}",
+        selected_rate=cur_rate,
+        dark=_is_dark_theme(),
+    )
     event = st.altair_chart(
         chart,
         on_select="rerun",
@@ -182,8 +217,6 @@ def render_measured_view() -> None:
         ),
     )
 
-    default_site = int(st.session_state.get("measured_selected_q", 1))
-    default_rate = int(st.session_state.get("measured_selected_rate", 50))
     if hasattr(event, "selection") and event.selection:
         clicked = event.selection.get("measured_cell")
         if isinstance(clicked, list) and clicked:
@@ -191,12 +224,31 @@ def render_measured_view() -> None:
             if isinstance(hit, dict):
                 raw_site = hit.get("site")
                 raw_rate = hit.get("target_mbps")
+                parsed_q: int | None = None
+                parsed_rate: int | None = None
                 if isinstance(raw_site, str) and raw_site.startswith("Q"):
-                    default_site = int(raw_site[1:])
-                    st.session_state["measured_selected_q"] = default_site
-                if isinstance(raw_rate, int) and raw_rate in EXPECTED_RATES_MBPS:
-                    default_rate = raw_rate
-                    st.session_state["measured_selected_rate"] = default_rate
+                    try:
+                        q_val = int(raw_site[1:])
+                        if q_val in EXPECTED_SITES:
+                            parsed_q = q_val
+                    except ValueError:
+                        parsed_q = None
+                try:
+                    r_val = int(raw_rate) if raw_rate is not None else None
+                    if r_val in EXPECTED_RATES_MBPS:
+                        parsed_rate = r_val
+                except (TypeError, ValueError):
+                    parsed_rate = None
+
+                if parsed_q is not None and parsed_rate is not None:
+                    click_pair = (parsed_q, parsed_rate)
+                    if st.session_state.get("_last_meas_chart_click") != click_pair:
+                        st.session_state["_last_meas_chart_click"] = click_pair
+                        st.session_state["measured_site_select"] = parsed_q
+                        st.session_state["measured_rate_select"] = parsed_rate
+                        st.session_state["measured_selected_q"] = parsed_q
+                        st.session_state["measured_selected_rate"] = parsed_rate
+                        st.rerun()
 
     # Keyboard-accessible selectors.
     c_site, c_rate = st.columns(2)
@@ -204,7 +256,6 @@ def render_measured_view() -> None:
         chosen_q = st.selectbox(
             "Site (Q1 to Q7)",
             options=list(EXPECTED_SITES),
-            index=list(EXPECTED_SITES).index(default_site),
             format_func=lambda q: f"Q{q}",
             key="measured_site_select",
         )
@@ -212,7 +263,6 @@ def render_measured_view() -> None:
         chosen_rate = st.selectbox(
             "Target traffic rate (Mbps)",
             options=list(EXPECTED_RATES_MBPS),
-            index=list(EXPECTED_RATES_MBPS).index(default_rate),
             key="measured_rate_select",
         )
     st.session_state["measured_selected_q"] = chosen_q

@@ -163,30 +163,46 @@ def render_runs_view(mode: AppMode) -> None:
         else:
             st.caption("Inputs are identical.")
 
-        st.markdown("**Changed outputs (Clustered row)**")
-        metrics_a = burst_a.metrics
-        metrics_b = burst_b.metrics
-        output_pairs = [
-            ("Lost commands", str(metrics_a.lost_commands), str(metrics_b.lost_commands)),
-            (
-                "Longest gap (ms)",
-                str(metrics_a.longest_gap_ms),
-                str(metrics_b.longest_gap_ms),
-            ),
-            ("HOLD (ms)", str(int(metrics_a.hold_ms)), str(int(metrics_b.hold_ms))),
-            (
-                "Final position (mm)",
-                str(int(metrics_a.final_position_mm)),
-                str(int(metrics_b.final_position_mm)),
-            ),
-            ("Link verdict", burst_a.link_verdict.value, burst_b.link_verdict.value),
-            ("Receiver verdict", burst_a.receiver_verdict.value, burst_b.receiver_verdict.value),
-        ]
-        output_diffs = [
-            {"Output": name, "Snapshot A": val_a, "Snapshot B": val_b}
-            for name, val_a, val_b in output_pairs
-            if val_a != val_b
-        ]
+        st.markdown("**Changed outputs (across compared scenarios)**")
+        runs_a_map = {r.settings.scenario: r for r in snapshots[idx_a][1]}
+        runs_b_map = {r.settings.scenario: r for r in snapshots[idx_b][1]}
+        scenario_names = {
+            Scenario.CLEAN: "Clean",
+            Scenario.SCATTERED: "Scattered",
+            Scenario.BURST: "Clustered",
+            Scenario.DELAY_STALL: "Delay stall",
+        }
+        output_diffs: list[dict[str, str]] = []
+        for scen in (Scenario.CLEAN, Scenario.SCATTERED, Scenario.BURST, Scenario.DELAY_STALL):
+            ra = runs_a_map.get(scen)
+            rb = runs_b_map.get(scen)
+            if ra is None or rb is None:
+                continue
+            ma = ra.metrics
+            mb = rb.metrics
+            pairs = (
+                ("Lost commands", str(ma.lost_commands), str(mb.lost_commands)),
+                ("Rejected commands", str(ma.rejected_commands), str(mb.rejected_commands)),
+                ("Longest gap (ms)", str(ma.longest_gap_ms), str(mb.longest_gap_ms)),
+                ("HOLD (ms)", str(int(ma.hold_ms)), str(int(mb.hold_ms))),
+                (
+                    "Final position (mm)",
+                    str(int(ma.final_position_mm)),
+                    str(int(mb.final_position_mm)),
+                ),
+                ("Link verdict", ra.link_verdict.value, rb.link_verdict.value),
+                ("Receiver verdict", ra.receiver_verdict.value, rb.receiver_verdict.value),
+            )
+            for name, val_a, val_b in pairs:
+                if val_a != val_b:
+                    output_diffs.append(
+                        {
+                            "Scenario": scenario_names[scen],
+                            "Output": name,
+                            "Snapshot A": val_a,
+                            "Snapshot B": val_b,
+                        }
+                    )
         if output_diffs:
             st.dataframe(
                 pd.DataFrame(output_diffs),

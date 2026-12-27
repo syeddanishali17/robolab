@@ -269,3 +269,169 @@ def test_release_assets_fonts_media_ci_and_readme_links() -> None:
             continue
         resolved = (REPO_ROOT / target).resolve()
         assert resolved.exists(), f"Broken relative README link: {target}"
+
+
+def test_guided_tour_and_archive_transitions_from_variable_loss_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression: launching Guided tour or opening an archive from Variable loss mode never crashes
+    or leaks variable_loss_mode / step_mode."""
+    monkeypatch.setenv("ROBOT_LINK_MODE", "public")
+
+    # 1. Set k=3 -> Tolerance 15-drop variable case -> launch Guided tour -> steps 1..3 -> Exit.
+    at = AppTest.from_file(str(APP_PATH), default_timeout=20).run()
+    assert not at.exception
+    assert bool(at.session_state["step_mode"]) is False
+
+    at.slider(key="compare_k_slider").set_value(3).run()
+    at.segmented_control(key="nav_view_control").set_value("Tolerance").run()
+    at.selectbox(key="tol_burst_select").select(15).run()
+    at.button(key="tol_replay_case_btn").click().run()
+    assert not at.exception
+    assert bool(at.session_state["variable_loss_mode"]) is True
+    assert len(at.session_state["suite_runs"]) == 2
+
+    # Launching Guided tour must cleanly exit variable mode & load all 4 scenarios without KeyError.
+    at.button(key="top_guided_tour_btn").click().run()
+    assert not at.exception
+    assert bool(at.session_state["tour_active"]) is True
+    assert bool(at.session_state["variable_loss_mode"]) is False
+    assert bool(at.session_state["step_mode"]) is True
+    assert len(at.session_state["suite_runs"]) == 4
+
+    # Advance to Step 2 (Delay stall) and Step 3 (k = 2).
+    at.button(key="tour_next").click().run()
+    assert not at.exception
+    assert at.session_state["selected_scenario"] is Scenario.DELAY_STALL
+    assert at.session_state["cursor_ms"] == 5_010
+
+    at.button(key="tour_next").click().run()
+    assert not at.exception
+    assert at.session_state["k_losses"] == 2
+
+    # Exiting tour restores variable_loss_mode=True and step_mode=False!
+    at.button(key="tour_exit").click().run()
+    assert not at.exception
+    assert bool(at.session_state["tour_active"]) is False
+    assert bool(at.session_state["step_mode"]) is False
+    assert bool(at.session_state["variable_loss_mode"]) is True
+    assert len(at.session_state["suite_runs"]) == 2
+
+    # 2. Navigating from Variable total loss to Saved runs -> Open read-only clears variable mode.
+    at.segmented_control(key="nav_view_control").set_value("Saved runs").run()
+    at.button(key="runs_open_0").click().run()
+    assert not at.exception
+    assert bool(at.session_state["archive_mode"]) is True
+    assert bool(at.session_state["variable_loss_mode"]) is False
+    assert len(at.session_state["suite_runs"]) == 4
+
+
+def test_svg_edge_cases_variable_loss_labels_silent_pill_and_all_rejected_stall() -> None:
+    """Regression: SVG timeline labels variable bursts accurately, fits No connection, and guards
+    all-rejected stall release batches and WAITING timer copy."""
+    clean = simulate(
+        Settings(scenario=Scenario.CLEAN, loss_plan=LossPlan.NONE, burst_start=90, burst_length=0),
+        run_id="edge-clean",
+    )
+    burst_15 = simulate(
+        Settings(
+            scenario=Scenario.BURST,
+            loss_plan=LossPlan.SINGLE_BURST,
+            burst_start=90,
+            burst_length=15,
+        ),
+        run_id="edge-b15",
+    )
+    silent = simulate(
+        Settings(
+            scenario=Scenario.BURST,
+            loss_plan=LossPlan.SINGLE_BURST,
+            burst_start=0,
+            burst_length=200,
+        ),
+        run_id="edge-silent",
+    )
+    stall_all_rej = simulate(
+        Settings(
+            scenario=Scenario.DELAY_STALL,
+            loss_plan=LossPlan.NONE,
+            burst_start=90,
+            burst_length=10,
+            max_age_ms=Milliseconds(5),
+        ),
+        run_id="edge-stall-rej",
+    )
+
+    # Variable burst 15 drops must NOT be labeled "Clustered (k = 10)".
+    tl_var = build_timeline_svg(
+        (clean, burst_15),
+        cursor_ms=Milliseconds(4_610),
+        selected_scenario=Scenario.BURST,
+        window_start_ms=Milliseconds(0),
+        window_end_ms=Milliseconds(10_000),
+        clustered_k=10,
+        variable_loss_mode=True,
+        burst_drop_count=15,
+    )
+    assert "Variable burst (15 drops)" in tl_var
+    assert "Loss 7.5%" in tl_var
+    assert "Clustered (k = 10)" not in tl_var
+
+    # Silent run renders "No connection" inside widened verdict pill (width="74").
+    tl_sil = build_timeline_svg(
+        (clean, silent),
+        cursor_ms=Milliseconds(0),
+        selected_scenario=Scenario.BURST,
+        window_start_ms=Milliseconds(0),
+        window_end_ms=Milliseconds(10_000),
+        clustered_k=10,
+        variable_loss_mode=True,
+        burst_drop_count=200,
+    )
+    assert "No connection" in tl_sil
+    assert 'width="74"' in tl_sil
+
+    # All-rejected release batch must NOT claim "Motion resumes".
+    svg_rej = build_replay_svg(
+        frame_at(clean, Milliseconds(5_010)),
+        frame_at(stall_all_rej, Milliseconds(5_010)),
+        stall_all_rej,
+        scenario_title="Delay stall",
+    )
+    assert "0 FRESH" in svg_rej
+    assert "stays ON HOLD" in svg_rej
+    assert "Motion resumes" not in svg_rej
+
+    # WAITING state at t=0 shows waiting timer caption and zoomed camera minimap.
+    svg_wait = build_replay_svg(
+        frame_at(clean, Milliseconds(0)),
+        frame_at(burst_15, Milliseconds(0)),
+        burst_15,
+        scenario_title="Variable burst (15 drops)",
+    )
+    assert "waiting for first fresh command" in svg_wait
+    assert "Track camera:" in svg_wait
+
+
+def test_saved_runs_diff_reports_all_changed_scenarios(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression: Comparing two suites with different timeouts reports changes in both Clustered
+    and Delay stall rows."""
+    monkeypatch.setenv("ROBOT_LINK_MODE", "public")
+    at = AppTest.from_file(str(APP_PATH), default_timeout=20).run()
+    assert not at.exception
+
+    # Change timeout to 500 ms (recalculates Clustered AND Delay stall from 400 ms -> 50 ms) & save.
+    at.slider(key="compare_timeout_slider").set_value(500).run()
+    at.button(key="compare_save_run").click().run()
+    assert not at.exception
+
+    at.segmented_control(key="nav_view_control").set_value("Saved runs").run()
+    assert not at.exception
+    # Second dataframe on Saved runs is the Changed outputs table (first is Changed inputs).
+    assert len(at.dataframe) >= 2
+    out_df = at.dataframe[1].value
+    changed_scenarios = set(out_df["Scenario"].tolist())
+    assert "Clustered" in changed_scenarios
+    assert "Delay stall" in changed_scenarios
