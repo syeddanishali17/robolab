@@ -1,19 +1,21 @@
 WEBVTT
 
-00:00.000 --> 00:02.000
-Scene 1 of 3: Scattered loss (5%). Ten isolated drops across 200 commands; #90 is dropped while #89 keeps the robot moving.
+NOTE Cues sit in the empty middle of the video's header bar so they never cover the narration strip at the bottom of each frame.
 
-00:02.000 --> 00:04.000
-#91 arrives at 4.560 s with 50 ms left on the 150 ms watchdog. Every gap stays at 100 ms: zero HOLD, Link Met.
+00:00.000 --> 00:02.000 line:2% position:50% align:center size:46%
+Ten commands go missing, one at a time.
 
-00:04.000 --> 00:06.000
-Scene 2 of 3: Burst loss (5%). Ten consecutive drops (#90 to #99). Three drops expire the 150 ms timeout at 4.610 s: robot enters ON HOLD at 4.60 m.
+00:02.000 --> 00:04.000 line:2% position:50% align:center size:46%
+The longest gap is just 100 ms.
 
-00:06.000 --> 00:08.000
-The clean robot rolls ahead to 5.00 m. #100 arrives fresh at 5.010 s and resumes motion, leaving a permanent 0.40 m lag (400 ms HOLD, Link Missed, Receiver Passed).
+00:04.000 --> 00:06.000 line:2% position:50% align:center size:46%
+Now all ten go missing in a row.
 
-00:08.000 --> 00:10.000
-Scene 3 of 3: Delay stall (0% loss). Zero commands are dropped, but #90 to #99 stack in transit and the watchdog still triggers ON HOLD at 4.610 s.
+00:06.000 --> 00:08.000 line:2% position:50% align:center size:46%
+The robot stops for 400 ms.
 
-00:10.000 --> 00:12.000
-All delayed commands arrive at 5.010 s: #90 to #98 are 510 to 110 ms old and rejected (>100 ms); #99 is 60 ms old and restarts motion. Same 400 ms stop with zero packet loss.
+00:08.000 --> 00:10.000 line:2% position:50% align:center size:46%
+This time, nothing gets lost.
+
+00:10.000 --> 00:12.000 line:2% position:50% align:center size:46%
+Late commands cause the same stop.

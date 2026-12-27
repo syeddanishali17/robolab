@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import cast
 
 import pandas as pd
@@ -26,6 +27,14 @@ def _snapshot_burst(runs: tuple[RunResult, ...]) -> RunResult:
     return next((r for r in runs if r.settings.scenario is Scenario.BURST), runs[0])
 
 
+def _friendly_utc(stamp: str) -> str:
+    """Show a saved ISO timestamp as '27 Dec 2026, 15:30 UTC' (raw text if unparsable)."""
+    try:
+        return f"{datetime.fromisoformat(stamp):%d %b %Y, %H:%M} UTC"
+    except ValueError:
+        return stamp
+
+
 def render_runs_view(mode: AppMode) -> None:
     """Render Saved runs: reopen snapshots read-only without simulating and compare diffs."""
     st.title("Saved runs")
@@ -36,9 +45,9 @@ def render_runs_view(mode: AppMode) -> None:
 
     if mode == "public":
         st.info(
-            "Running in **public mode**. Saved comparisons live only in this browser session "
-            f"(up to {MAX_PUBLIC_SAVED_SUITES} entries). Reloading clears session history; "
-            "download the ZIP to preserve evidence.",
+            "In **public mode**, you can save "
+            f"up to {MAX_PUBLIC_SAVED_SUITES} comparisons in this browser session. "
+            "Download a ZIP to keep a copy before you reload.",
             icon=":material/info:",
         )
         public_list = cast(
@@ -83,11 +92,13 @@ def render_runs_view(mode: AppMode) -> None:
                     else f":red-badge[Receiver: {burst.receiver_verdict.value}]"
                 )
                 st.markdown(f"**{label}**  {link_badge} {recv_badge}")
-                st.caption(
-                    f"Suite `{burst.suite_id or 'single'}` \u00b7 "
-                    f"Saved `{burst.created_at_utc}` \u00b7 "
-                    f"Burst HOLD: {int(burst.metrics.hold_ms)} ms"
+                hold_ms = int(burst.metrics.hold_ms)
+                stop_text = (
+                    f"Clustered run stopped for {hold_ms} ms"
+                    if hold_ms
+                    else "Clustered run never stopped"
                 )
+                st.caption(f"Saved {_friendly_utc(burst.created_at_utc)} \u00b7 {stop_text}")
             with c_actions, st.container(horizontal=True):
                 if st.button(
                     "Open read-only",
@@ -163,7 +174,7 @@ def render_runs_view(mode: AppMode) -> None:
         else:
             st.caption("Inputs are identical.")
 
-        st.markdown("**Changed outputs (across compared scenarios)**")
+        st.markdown("**What changed in the results**")
         runs_a_map = {r.settings.scenario: r for r in snapshots[idx_a][1]}
         runs_b_map = {r.settings.scenario: r for r in snapshots[idx_b][1]}
         scenario_names = {

@@ -8,12 +8,13 @@ from views.runs import render_runs_view
 from views.state import (
     get_app_mode,
     init_session_state,
+    request_widget_sync,
     start_guided_tour,
 )
 from views.tolerance import render_tolerance_view
 
 st.set_page_config(
-    page_title="Robot Link Lab — Command-link test bench",
+    page_title="Robot Link Lab | Packet loss and robot motion",
     page_icon=":material/precision_manufacturing:",
     layout="wide",
 )
@@ -39,7 +40,13 @@ with st.container(horizontal=True, vertical_alignment="center"):
         key="nav_view_control",
     )
     if chosen_view is not None and chosen_view != st.session_state["nav_view"]:
+        # Streamlit discards widget keys when their view is no longer rendered.
+        # Restore the saved settings before mounting the comparison controls again.
         st.session_state["nav_view"] = chosen_view
+        st.session_state["playing"] = False
+        st.session_state["play_start_ns"] = None
+        if chosen_view == "Compare":
+            request_widget_sync()
         st.rerun()
 
     if st.button(

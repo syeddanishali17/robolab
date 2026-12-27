@@ -1,6 +1,6 @@
-# Robot Link Lab — Evidence Report
+# Robot Link Lab | Run report
 
-Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arrived by 4,610 ms, so the receiver stopped. Command #100 restored motion at 5,010 ms. The robot finished 0.40 m behind the clean run. Link continuity was missed. The receiver followed its timer rule.
+The robot stopped for 400 ms. Command #89 arrived at 4,460 ms. With no further update, the timer expired at 4,610 ms. Command #100 got the robot moving again at 5,010 ms. The robot finished 0.40 m behind the clean run. The receiver followed the timing rules.
 
 ## Provenance
 
@@ -35,7 +35,7 @@ Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arri
 ### Clean (`example-clean`)
 
 - Saved timestamp (UTC): `2026-12-27T15:30:00+00:00`
-- Summary: Motion did not pause after startup. The robot moved for 9,990 ms and reached 9.99 m. Link continuity was met. The receiver followed its timer rule.
+- Summary: The robot moved without a pause for 9,990 ms and reached 9.99 m. The receiver followed the timing rules.
 
 | Check | Status | Expected | Observed | Explanation |
 |---|---|---|---|---|
@@ -49,7 +49,7 @@ Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arri
 ### Scattered loss (`example-scattered`)
 
 - Saved timestamp (UTC): `2026-12-27T15:30:00+00:00`
-- Summary: Motion did not pause after startup. The robot moved for 9,990 ms and reached 9.99 m. The robot finished 0.00 m behind the clean run. Link continuity was met. The receiver followed its timer rule.
+- Summary: The robot moved without a pause for 9,990 ms and reached 9.99 m. The robot finished level with the clean run. The receiver followed the timing rules.
 
 | Check | Status | Expected | Observed | Explanation |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arri
 ### Burst loss (`example-burst`)
 
 - Saved timestamp (UTC): `2026-12-27T15:30:00+00:00`
-- Summary: Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arrived by 4,610 ms, so the receiver stopped. Command #100 restored motion at 5,010 ms. The robot finished 0.40 m behind the clean run. Link continuity was missed. The receiver followed its timer rule.
+- Summary: The robot stopped for 400 ms. Command #89 arrived at 4,460 ms. With no further update, the timer expired at 4,610 ms. Command #100 got the robot moving again at 5,010 ms. The robot finished 0.40 m behind the clean run. The receiver followed the timing rules.
 
 | Check | Status | Expected | Observed | Explanation |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arri
 ### Delay stall (`example-delay-stall`)
 
 - Saved timestamp (UTC): `2026-12-27T15:30:00+00:00`
-- Summary: Motion paused for 400 ms. Command #89 arrived at 4,460 ms. No fresh command arrived by 4,610 ms, so the receiver stopped. Command #99 restored motion at 5,010 ms. The robot finished 0.40 m behind the clean run. Link continuity was missed. The receiver followed its timer rule.
+- Summary: The robot stopped for 400 ms. Command #89 arrived at 4,460 ms. With no further update, the timer expired at 4,610 ms. Command #99 got the robot moving again at 5,010 ms. The robot finished 0.40 m behind the clean run. The receiver followed the timing rules.
 
 | Check | Status | Expected | Observed | Explanation |
 |---|---|---|---|---|

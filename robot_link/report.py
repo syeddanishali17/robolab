@@ -47,7 +47,7 @@ def _fmt_m(position_mm: int) -> str:
 
 def _receiver_summary_sentence(verdict: ReceiverVerdict) -> str:
     if verdict is ReceiverVerdict.PASSED:
-        return "The receiver followed its timer rule."
+        return "The receiver followed the timing rules."
     if verdict is ReceiverVerdict.FAILED:
         return "Independent verification detected a receiver timing mismatch."
     if verdict is ReceiverVerdict.NO_MOTION_TO_ASSESS:
@@ -71,14 +71,18 @@ def render_opening_paragraph(
     behind_sentence = ""
     if clean_reference is not None and clean_reference.run_id != result.run_id:
         behind_mm = int(distance_behind_mm(clean_reference, result))
-        behind_sentence = f" The robot finished {_fmt_m(behind_mm)} behind the clean run."
+        behind_sentence = (
+            f" The robot finished {_fmt_m(behind_mm)} behind the clean run."
+            if behind_mm
+            else " The robot finished level with the clean run."
+        )
 
     if not hold_intervals:
         return (
-            f"Motion did not pause after startup. The robot moved for "
+            f"The robot moved without a pause for "
             f"{_fmt_ms(int(metrics.moving_ms))} and reached "
             f"{_fmt_m(int(metrics.final_position_mm))}."
-            f"{behind_sentence} Link continuity was met. {receiver_line}"
+            f"{behind_sentence} {receiver_line}"
         )
 
     first_hold = hold_intervals[0]
@@ -90,24 +94,23 @@ def render_opening_paragraph(
     last_before = accepted_before[-1] if accepted_before else None
 
     if len(hold_intervals) == 1:
-        lead = f"Motion paused for {_fmt_ms(int(metrics.hold_ms))}."
+        lead = f"The robot stopped for {_fmt_ms(int(metrics.hold_ms))}."
     else:
         lead = (
-            f"Motion paused {len(hold_intervals)} times for a total of "
+            f"The robot stopped {len(hold_intervals)} times for a total of "
             f"{_fmt_ms(int(metrics.hold_ms))}."
         )
 
     if last_before is not None:
         cause = (
             f" Command #{last_before.seq} arrived at {_fmt_ms(int(last_before.arrival_ms))}."
-            f" No fresh command arrived by {_fmt_ms(int(first_hold.start_ms))}, "
-            "so the receiver stopped."
+            f" With no further update, the timer expired at {_fmt_ms(int(first_hold.start_ms))}."
         )
     else:
         cause = f" The receiver entered HOLD at {_fmt_ms(int(first_hold.start_ms))}."
 
     if first_hold.open_at_end:
-        recovery = " Still on hold when the run ended. No recovery was observed."
+        recovery = " The robot was still stopped when the run ended."
     else:
         recovery_tr = next(
             (
@@ -119,13 +122,13 @@ def render_opening_paragraph(
         )
         if recovery_tr is not None and recovery_tr.trigger_seq is not None:
             recovery = (
-                f" Command #{recovery_tr.trigger_seq} restored motion at "
+                f" Command #{recovery_tr.trigger_seq} got the robot moving again at "
                 f"{_fmt_ms(int(recovery_tr.at_ms))}."
             )
         else:
             recovery = f" Motion resumed at {_fmt_ms(int(first_hold.end_ms))}."
 
-    return f"{lead}{cause}{recovery}{behind_sentence} Link continuity was missed. {receiver_line}"
+    return f"{lead}{cause}{recovery}{behind_sentence} {receiver_line}"
 
 
 def render_report_markdown(
@@ -153,7 +156,7 @@ def render_report_markdown(
     cfg = first.settings
 
     lines: list[str] = [
-        "# Robot Link Lab — Evidence Report",
+        "# Robot Link Lab | Run report",
         "",
         render_opening_paragraph(primary, clean_reference=effective_clean),
         "",

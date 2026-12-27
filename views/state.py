@@ -444,8 +444,7 @@ def apply_setting_change(new_k: int, new_timeout_ms: int) -> None:
         updated = build_verified_suite(new_k, new_timeout_ms)
         st.session_state["changed_seqs"] = ()
         st.session_state["last_change_note"] = (
-            f"Timeout changed from {old_timeout} ms to {new_timeout_ms} ms; "
-            "all four runs recalculated."
+            f"Timeout changed from {old_timeout} ms to {new_timeout_ms} ms. Updated all four runs."
         )
     else:
         updated = _recompute_clustered_only(existing, new_k, new_timeout_ms)
@@ -482,6 +481,14 @@ def apply_setting_change(new_k: int, new_timeout_ms: int) -> None:
     st.session_state["cursor_ms"] = focus_ms
     st.session_state["play_anchor_ms"] = focus_ms
     request_widget_sync()
+
+
+def select_loss_preset(k: int) -> None:
+    """Focus the clustered run even when the preset matches the current settings."""
+    apply_setting_change(k, 150)
+    st.session_state["selected_scenario"] = Scenario.BURST
+    st.session_state["selected_hold_idx"] = 0
+    set_cursor_ms(int(default_pause_cursor_ms(current_suite_runs()[Scenario.BURST])))
 
 
 def reset_to_default_example() -> None:

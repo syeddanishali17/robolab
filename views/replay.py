@@ -37,6 +37,10 @@ def _is_dark_theme() -> bool:
 
 
 def _on_cursor_slider_change() -> None:
+    # The slider is hidden during playback, but the browser can still send its last value
+    # along with the Pause click. That value is stale, so ignore it instead of rewinding.
+    if bool(st.session_state["playing"]):
+        return
     slider_val = int(st.session_state["replay_cursor_slider"])
     if slider_val != int(st.session_state["cursor_ms"]):
         set_cursor_ms(slider_val, pause=True, sync_now=True)
@@ -69,7 +73,7 @@ def _key_moments_for_run(run: RunResult, hold_idx: int) -> list[tuple[str, int]]
             last_ok = before[-1]
             moments.append(
                 (
-                    f"Last OK #{last_ok.seq} ({int(last_ok.arrival_ms) / 1_000:.2f} s)",
+                    f"Last update #{last_ok.seq} ({int(last_ok.arrival_ms) / 1_000:.2f} s)",
                     int(last_ok.arrival_ms),
                 )
             )
@@ -103,7 +107,7 @@ def _key_moments_for_run(run: RunResult, hold_idx: int) -> list[tuple[str, int]]
                 int(a_prev.arrival_ms),
             )
         )
-        end_lbl = "Tie won" if gap == int(run.settings.timeout_ms) else "Gap ends"
+        end_lbl = "On time" if gap == int(run.settings.timeout_ms) else "Gap ends"
         moments.append(
             (
                 f"{end_lbl} #{a_next.seq} ({int(a_next.arrival_ms) / 1_000:.2f} s)",
@@ -113,7 +117,7 @@ def _key_moments_for_run(run: RunResult, hold_idx: int) -> list[tuple[str, int]]
     elif accepted:
         moments.append(
             (
-                f"First OK #{accepted[0].seq} ({int(accepted[0].arrival_ms) / 1_000:.2f} s)",
+                f"First update #{accepted[0].seq} ({int(accepted[0].arrival_ms) / 1_000:.2f} s)",
                 int(accepted[0].arrival_ms),
             )
         )
@@ -200,6 +204,7 @@ def _render_replay_body(
         selected_run,
         scenario_title=scenario_title,
         dark=dark_mode,
+        animate=is_playing_fragment,
     )
     lag_m = max(0, int(clean_frame.position_mm) - int(selected_frame.position_mm)) / 1_000
     svg_alt = (
@@ -209,6 +214,17 @@ def _render_replay_body(
         f"{int(selected_frame.position_mm) / 1_000:.2f} m, lag {lag_m:.2f} m."
     )
     st.image(svg_markup, width="stretch", alt=svg_alt)
+    # Keep the essentials legible even when the schematic is scaled to a phone.
+    action = {
+        ReceiverState.MOVING: "Moving",
+        ReceiverState.WAITING: "Waiting",
+        ReceiverState.HOLD: "Stopped",
+    }[selected_frame.state]
+    distance = f"{lag_m:.2f} m behind" if lag_m else "Level with the reference"
+    st.markdown(
+        f"**{cursor_ms / 1000:.3f} s** · {action} at "
+        f"**{selected_frame.position_mm / 1000:.2f} m** · {distance}"
+    )
 
     # Render the synchronized shared 4-row timeline playhead inside its dedicated outside slot
     # so both live 10 Hz playback and slider scrubbing move the shared playhead in lockstep.
@@ -244,7 +260,7 @@ def _render_replay_body(
     paused_stop = cast(int | None, st.session_state.get("paused_at_stop_ms"))
     if paused_stop is not None:
         st.info(
-            f"Paused at teaching stop ({paused_stop:,} ms): {selected_frame.latest_event_summary}. "
+            f"Paused at {paused_stop / 1000:.3f} s. {selected_frame.latest_event_summary}. "
             "Use Next event or Resume to continue.",
             icon=":material/pause_circle:",
         )
@@ -276,9 +292,19 @@ def _render_replay_body(
 
     # Primary transport controls.
     playing = bool(st.session_state["playing"])
-    play_label = (
-        "Pause" if playing else ("Resume" if paused_stop is not None else "Replay the stop")
-    )
+    hold_ivs = [iv for iv in selected_run.intervals if iv.state is ReceiverState.HOLD]
+    hold_idx = min(int(st.session_state["selected_hold_idx"]), len(hold_ivs) - 1)
+    replay_stop = bool(hold_ivs) and cursor_ms == hold_ivs[hold_idx].start_ms
+    if playing:
+        play_label = "Pause"
+    elif paused_stop is not None:
+        play_label = "Resume"
+    elif cursor_ms >= duration_ms:
+        play_label = "Replay"
+    elif replay_stop:
+        play_label = "Replay the stop"
+    else:
+        play_label = "Play"
     play_icon = ":material/pause:" if playing else ":material/play_arrow:"
 
     with st.container(horizontal=True, vertical_alignment="bottom"):
@@ -296,22 +322,12 @@ def _render_replay_body(
                 st.rerun(scope="app")
             else:
                 current_t = int(st.session_state["cursor_ms"])
-                hold_idx = int(st.session_state["selected_hold_idx"])
-                win_start, _win_end = focused_window_ms(
-                    selected_run,
-                    hold_index=hold_idx,
-                )
-                hold_ivs = [iv for iv in selected_run.intervals if iv.state is ReceiverState.HOLD]
-                selected_hold_start = (
-                    int(hold_ivs[min(hold_idx, len(hold_ivs) - 1)].start_ms)
-                    if hold_ivs
-                    else int(default_pause_cursor_ms(selected_run))
-                )
-                if paused_stop is None and (
-                    current_t >= int(duration_ms)
-                    or (selected_run.metrics.hold_ms > 0 and current_t == selected_hold_start)
-                ):
-                    start_from = int(win_start)
+                if current_t >= duration_ms or (paused_stop is None and replay_stop):
+                    start_from = (
+                        0
+                        if current_t >= duration_ms
+                        else int(focused_window_ms(selected_run, hold_index=hold_idx)[0])
+                    )
                     st.session_state["cursor_ms"] = start_from
                     st.session_state["play_anchor_ms"] = start_from
                 else:
@@ -364,9 +380,7 @@ def _render_replay_body(
         has_hold = selected_run.metrics.hold_ms > Milliseconds(0)
         if has_hold:
             if st.button("Jump to pause", key="replay_jump_pause", icon=":material/flag:"):
-                hold_ivs = [iv for iv in selected_run.intervals if iv.state is ReceiverState.HOLD]
-                idx = min(int(st.session_state["selected_hold_idx"]), len(hold_ivs) - 1)
-                _seek_and_refresh(int(hold_ivs[idx].start_ms))
+                _seek_and_refresh(int(hold_ivs[hold_idx].start_ms))
         elif st.button(
             "Inspect longest gap",
             key="replay_inspect_gap",
@@ -383,7 +397,7 @@ def _render_replay_body(
             progress_frac,
             text=(
                 f"Playhead: {int(cursor_ms) / 1_000:.3f} s / {int(duration_ms) / 1_000:.2f} s "
-                f"({speed:g}\u00d7) \u2014 click Pause to scrub"
+                f"({speed:g}\u00d7) · Pause to change the time"
             ),
         )
     else:
@@ -399,7 +413,7 @@ def _render_replay_body(
         )
 
     # Ordered list of events sharing the exact current timestamp (bounded scroll for batches).
-    if selected_frame.events_at_cursor:
+    if not playing and selected_frame.events_at_cursor:
         event_count = len(selected_frame.events_at_cursor)
         label = (
             f"Ordered events at {int(cursor_ms):,} ms ({event_count} event"

@@ -113,14 +113,14 @@ def render_tolerance_view() -> None:
     """Render Stage 4 Tolerance view: Experiment A (189-cell sweep) and Experiment B (40k study)."""
     st.title("Tolerance and random loss")
     st.markdown(
-        "Experiment A sweeps a single interior burst (`0\u201320` drops at `#90`) across "
-        "`100\u2013500 ms` timeouts (variable total loss). Experiment B measures pause frequency "
-        "across 40,000 seeded ten-second trials at `L = 0.05`."
+        "How many commands can the robot miss before it stops? Pick a burst length and a "
+        "timeout below. Further down, see how often the robot stops across 40,000 random runs "
+        "(four loss models, 10,000 runs each)."
     )
 
     # --- Experiment A: 189-cell Tolerance sweep ---
     st.subheader(
-        "Experiment A \u00b7 Find the boundary (189 simulated cells)",
+        "How long can the robot keep moving?",
         icon=":material/grid_on:",
     )
     cells = _cached_tolerance_sweep(ENGINE_VERSION)
@@ -199,7 +199,7 @@ def render_tolerance_view() -> None:
     col_sel1, col_sel2, col_btn = st.columns([1.2, 1.2, 1.0], vertical_alignment="bottom")
     with col_sel1:
         chosen_burst = st.selectbox(
-            "Consecutive losses (variable total loss)",
+            "Losses in a row (starting at #90)",
             options=list(DEFAULT_SWEEP_BURST_LENGTHS),
             key="tol_burst_select",
         )
@@ -229,40 +229,40 @@ def render_tolerance_view() -> None:
         f"Boundary check \u00b7 {selected.burst_length} consecutive drops, "
         f"{int(selected.timeout_ms)} ms timeout",
         icon=":material/calculate:",
-        caption="Closed-form interior-burst equation verified against the event simulator",
+        caption="A simple formula predicts the stop, and the full simulation agrees.",
     ):
         m1, m2, m3, m4 = st.columns(4)
         with m1:
             st.metric(
-                "Simulated HOLD",
+                "Time stopped",
                 f"{int(selected.simulated_hold_ms)} ms",
                 border=True,
                 height="stretch",
             )
         with m2:
             st.metric(
-                "Max consecutive losses tolerated",
+                "Losses in a row it can absorb",
                 f"{selected.tolerable_losses}",
                 border=True,
                 height="stretch",
             )
         with m3:
             st.metric(
-                "Travel on last update before HOLD",
+                "Distance driven on an old command",
                 f"{int(selected.travel_before_hold_mm) / 1_000:.2f} m",
                 border=True,
                 height="stretch",
             )
         with m4:
             st.metric(
-                "Formula agreement",
-                "189 / 189" if all_match else "Mismatch",
+                "Formula matches simulation",
+                "189 of 189 cases" if all_match else "Mismatch",
                 border=True,
                 height="stretch",
             )
 
         st.markdown(
-            "**Formula check (interior burst at #90):** "
+            "**The math (burst starting at #90):** "
             f"`gap = ({selected.burst_length} + 1) \u00d7 50 = "
             f"{int(selected.expected_gap_ms)} ms`, "
             f"`HOLD = max(0, {int(selected.expected_gap_ms)} \u2212 {int(selected.timeout_ms)}) = "
@@ -274,15 +274,15 @@ def render_tolerance_view() -> None:
         )
         survival_ms = int(selected.timeout_ms) - 50
         st.caption(
-            f"Trade-off: raising timeout to 500 ms cuts a 10-loss burst to 50 ms HOLD, but lets "
-            f"the robot travel 0.50 m without a fresh command (this model omits braking, "
-            f"obstacles, and independent safety stops). Under fixed 10 ms delay, survival time "
-            f"after the first missed arrival is {survival_ms} ms (terminology context from "
-            "3GPP TS 22.104; no conformance claimed)."
+            "The trade-off: a 500 ms timeout shrinks the ten-loss stop to 50 ms, but the robot "
+            "can then drive 0.50 m on an old command. This model has no braking, obstacles or "
+            "separate safety stops. With a fixed 10 ms delay, the robot can keep going for "
+            f"{survival_ms} ms after the first missed command. (The term 'survival time' comes "
+            "from 3GPP TS 22.104. This app doesn't claim to conform to it.)"
         )
 
     tol_table_exp = st.expander(
-        "Accessible Tolerance table (key timeout trade-offs and all 189 cells)",
+        "Table view: timeout trade-offs and all 189 cases",
         icon=":material/table_chart:",
         on_change="rerun",
     )
@@ -319,7 +319,7 @@ def render_tolerance_view() -> None:
     # --- Experiment B: Precomputed 40,000-trial random-loss study ---
     st.divider(gap="small")
     st.subheader(
-        "Experiment B \u00b7 How often does motion pause? (40,000 seeded trials)",
+        "How often does the robot stop with random losses?",
         icon=":material/bar_chart:",
     )
     study = _cached_study_summary(ENGINE_VERSION)
@@ -332,12 +332,10 @@ def render_tolerance_view() -> None:
         return
 
     st.caption(
-        f"Precomputed read-only summary (`data/study-summary.json`) \u00b7 "
-        f"seed = `{study.seed}`, `{study.runs_per_model:,}` trials/model, "
-        f"target loss `L = {study.target_loss_prob:.2f}`, timeout `{int(study.timeout_ms)} ms`, "
-        f"generator `{study.generator}`, Python `{study.python_version}`, "
-        f"engine `{study.engine_version}`. Exact independent "
-        f"P(HOLD \u2265 1) = `{study.exact_independent_hold_prob * 100:.4f}%`."
+        f"Each model ran {study.runs_per_model:,} times with a target loss rate of "
+        f"{study.target_loss_prob:.0%} and a {study.timeout_ms} ms timeout. "
+        f"For independent losses, the exact probability of at least one stop is "
+        f"{study.exact_independent_hold_prob:.2%}."
     )
 
     study_df = pd.DataFrame(
@@ -389,7 +387,7 @@ def render_tolerance_view() -> None:
             bar_chart,
             alt=(
                 "Mean HOLD duration rises sharply from 1 ms under independent loss to "
-                "368 ms under mean burst length 8 despite identical 5 percent loss"
+                "368 ms with a mean burst of 8. Both models target 5 percent loss."
             ),
         )
     with c_tbl:
@@ -400,8 +398,8 @@ def render_tolerance_view() -> None:
             alt="Stochastic 40,000-trial summary comparing independent and bursty 5 percent loss",
         )
         st.caption(
-            "Longer bursts (mean burst 8) hit fewer runs than mean burst 4, yet cost more "
-            "total HOLD time overall and far longer interruptions when a burst strikes."
+            "When the average burst grew from four losses to eight, fewer runs had a stop. "
+            "But those stops lasted longer, so total time stopped increased."
         )
 
     # Replay one saved example trial from any of the four stochastic models.
@@ -410,7 +408,7 @@ def render_tolerance_view() -> None:
         c_ex1, c_ex2 = st.columns([2, 1], vertical_alignment="bottom")
         with c_ex1:
             ex_idx = st.selectbox(
-                "Replayable stochastic example trial",
+                "Choose a recorded trial",
                 options=list(range(len(replayable))),
                 format_func=lambda i: (
                     f"{replayable[i].label} \u00b7 trial #{replayable[i].example_trial_index} "

@@ -112,8 +112,8 @@ def render_measured_view() -> None:
     """Render Stage 4 Measured delay view: TU Wien 5G 7x6 Altair heatmap, exclusions, follow-up."""
     st.title("Measured delay (TU Wien private 5G)")
     st.markdown(
-        "Validated published latency trials (Bodur et al., 2026, v1.0.1, CC BY 4.0) across "
-        "7 indoor sites (`Q1\u2013Q7`) and 6 downlink rates (`1\u2013500 Mbps`)."
+        "How much did delay vary across seven indoor locations and six downlink rates? "
+        "Explore 210 trials published by Bodur et al. (2026, v1.0.1, CC BY 4.0)."
     )
 
     # Three explicit provenance labels (Section 9).
@@ -147,7 +147,7 @@ def render_measured_view() -> None:
         )
     with k2:
         st.metric(
-            "Excluded (valid_owd = 0)",
+            "Flagged invalid by authors",
             f"{summary.excluded_trials}",
             border=True,
             height="stretch",
@@ -166,9 +166,9 @@ def render_measured_view() -> None:
         st.metric("Mean valid loss [Measured]", loss_val, border=True, height="stretch")
 
     st.caption(
-        "Note: 169/207 counts trials with at least one peak above 100 ms — it does not show how "
-        "many individual commands missed a deadline or whether they were consecutive. The 5% "
-        "loss in Compare is a deliberate stress test compared with the ~0.0923% measured mean."
+        "In 169 of 207 valid trials, at least one delay exceeded 100 ms. The summaries "
+        "cannot tell us how often that happened or whether slow packets arrived in a row. "
+        "Compare uses 5% loss to stress the link. Average measured loss was about 0.0923%."
     )
 
     cells_df = pd.DataFrame(
@@ -337,9 +337,9 @@ def render_measured_view() -> None:
                 "Site": ex.site,
                 "Target (Mbps)": ex.target_mbps,
                 "Trial": ex.trial,
-                "Reported mean (ms)": ex.latency_avg_ms,
-                "Reported max (ms)": ex.latency_max_ms,
-                "Reason": ex.reason,
+                "Reported mean (ms)": f"{ex.latency_avg_ms:,.3f}",
+                "Reported max (ms)": f"{ex.latency_max_ms:,.3f}",
+                "Reason": "Authors flagged a clock offset or wraparound",
             }
             for ex in summary.exclusions
         ]
@@ -351,14 +351,14 @@ def render_measured_view() -> None:
         alt="Three excluded trials at Q1 50 Mbps flagged invalid due to clock offset or wraparound",
     )
     st.caption(
-        "Two excluded trials (Q1 @ 50 Mbps trials 4 and 5: 0.861 ms and 3.488 ms) look numerically "
-        "plausible but are flagged invalid by the authors due to clock offset and wraparound. "
-        "Robot Link Lab keeps all 210 source rows, excludes invalid readings transparently, and "
-        "never replaces them."
+        "Trial 3 reports an impossible 16 million ms average, so the flag is obvious there. "
+        "Trials 4 and 5 (0.861 ms and 3.488 ms) look believable, but the authors flagged them "
+        "for the same clock problem. The app keeps all 210 rows, leaves these three out of the "
+        "averages and never fills in replacement values."
     )
 
     all_cells_exp = st.expander(
-        "Accessible 42-cell summary table [Measured]",
+        "Table view: all 42 cells [Measured]",
         icon=":material/table_chart:",
         on_change="rerun",
     )

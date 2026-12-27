@@ -401,11 +401,11 @@ def clustered_label(k: int) -> tuple[str, str]:
     if k == 1:
         return (
             "Clustered (k = 1) · Same pattern as Scattered",
-            f"{base_accessible} — same pattern as Scattered",
+            f"{base_accessible}, same pattern as Scattered",
         )
     if k == 10:
         return (
             "Clustered (k = 10) · Full burst",
-            f"{base_accessible} — full burst",
+            f"{base_accessible}, full burst",
         )
     return (f"Clustered (k = {k})", base_accessible)

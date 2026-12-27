@@ -268,7 +268,7 @@ def verify(result: RunResult) -> CheckResult:
             expected_hold_intervals=(),
         )
 
-    # Branch B: Active run — merge `[a, min(a + timeout_ms, duration_ms))` movement intervals.
+    # Branch B: Active run, merge `[a, min(a + timeout_ms, duration_ms))` movement intervals.
     merged_moving: list[_MergedSegment] = []
     for arrival_ms, seq, attempt_no in accepted_events:
         seg_start = arrival_ms

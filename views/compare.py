@@ -35,6 +35,7 @@ from views.state import (
     exit_guided_tour,
     get_db_path,
     reset_to_default_example,
+    select_loss_preset,
     set_cursor_ms,
 )
 
@@ -75,49 +76,33 @@ def _derive_headline(
         m = burst.metrics
         pct = (m.lost_commands / m.command_count) * 100.0
         return (
-            f"**Variable total loss** ({m.lost_commands}/{m.command_count} drops, {pct:.1f}%): "
-            f"HOLD is {int(m.hold_ms)} ms at {int(burst.settings.timeout_ms)} ms timeout "
-            f"(Link: {burst.link_verdict.value}, Receiver: {burst.receiver_verdict.value})."
+            f"The link lost {m.lost_commands} of {m.command_count} commands ({pct:.1f}%). "
+            f"With a {burst.settings.timeout_ms} ms timeout, it spent **{m.hold_ms} ms** stopped."
         )
 
-    scattered = runs[Scenario.SCATTERED]
-    stall = runs[Scenario.DELAY_STALL]
-
-    if k_losses == 10 and timeout_ms == 150:
-        return (
-            "At 5% loss, scattered drops cause no pause. "
-            f"Ten in a row stop motion for {int(burst.metrics.hold_ms)} ms "
-            f"— and delaying commands produces the same {int(stall.metrics.hold_ms)} ms stop "
-            "with zero packet loss."
-        )
-    if k_losses == 2 and timeout_ms == 150 and burst.metrics.hold_ms == Milliseconds(0):
-        return (
-            "With 2 consecutive drops (#90\u2013#91) and 8 isolated drops (5% total), "
-            "#92 arrives right on the 4,610 ms deadline and wins the tie (0 ms HOLD)."
-        )
-    if k_losses == 3 and timeout_ms == 150 and burst.metrics.hold_ms == Milliseconds(50):
-        return (
-            "Moving one drop from #170 to #92 keeps total loss at 5% (10/200), "
-            "but the fresh command at the deadline is gone and motion pauses for 50 ms."
-        )
-    if burst.metrics.hold_ms == Milliseconds(0):
-        return (
-            f"At {timeout_ms} ms timeout with k = {k_losses} consecutive losses (10/200 total), "
-            "fresh commands arrive before the deadline (0 ms HOLD)."
-        )
+    if timeout_ms == 150:
+        if k_losses == 10:
+            return (
+                "At **5% loss**, the robot keeps moving if the losses are spread out. "
+                "Ten in a row stop it for **400 ms**."
+            )
+        if k_losses == 2:
+            return "After two losses, **#92 arrives on the deadline**. The robot keeps moving."
+        if k_losses == 3:
+            return "Move a loss from #170 to #92. Still 5% loss, now a **50 ms** stop."
+    if k_losses == 1:
+        return "All ten losses are isolated. Clustered and Scattered now follow the same path."
+    if not burst.metrics.hold_ms:
+        return f"After {k_losses} losses, a fresh command arrives by the {timeout_ms} ms deadline."
     return (
-        f"At {timeout_ms} ms timeout: Scattered holds {int(scattered.metrics.hold_ms)} ms, "
-        f"Clustered (k = {k_losses}) holds {int(burst.metrics.hold_ms)} ms, "
-        f"and Delay stall holds {int(stall.metrics.hold_ms)} ms."
+        f"With a {timeout_ms} ms timeout, the robot stops for **{burst.metrics.hold_ms} ms** "
+        f"after {k_losses} consecutive losses. With scattered losses it keeps moving."
     )
 
 
 @st.dialog("Recorded example (12 s)", width="large")
 def _show_recorded_example_dialog() -> None:
-    st.caption(
-        "Recorded example generated directly from the verified reference traces "
-        "(silent, captioned — 4 s each for Scattered loss, Burst loss, and Delay stall)."
-    )
+    st.caption("Watch the yellow robot as commands go missing or arrive late.")
     if DEMO_MP4_PATH.exists():
         subtitles_arg = str(DEMO_VTT_PATH) if DEMO_VTT_PATH.exists() else None
         st.video(
@@ -135,22 +120,19 @@ def _show_recorded_example_dialog() -> None:
             str(DEMO_STILL_PATH),
             width="stretch",
             alt=(
-                "Four-scenario comparison preview showing 0 ms HOLD on Scattered vs "
-                "400 ms on Burst and Delay stall"
+                "At 4.810 seconds the yellow robot is stopped at 4.60 m. "
+                "The reference has reached 4.80 m."
             ),
         )
     else:
         st.info("Recorded example media is not bundled in this checkout.")
 
     st.markdown(
-        "- **0\u20134 s · Scattered loss (5%):** Ten isolated drops (`#10, #30, \u2026, #190`). "
-        "Every gap stays at `100 ms < 150 ms` timeout, so motion never stops (`0 ms HOLD`).\n"
-        "- **4\u20138 s · Burst loss (5%):** Ten consecutive drops (`#90\u2013#99`). "
-        "Three losses trigger `HOLD` at `4.610 s`; `#100` restores motion at `5.010 s` "
-        "(`400 ms HOLD`, `0.40 m` lag).\n"
-        "- **8\u201312 s · Delay stall (0% loss):** `#90\u2013#99` stack in transit and arrive "
-        "together at `5.010 s`. Nine are stale (`>100 ms`, rejected); `#99` (`60 ms`) resumes "
-        "motion (`400 ms HOLD`, `0.40 m` lag)."
+        "- **0 to 4 s · Scattered losses.** The longest gap is 100 ms. The timer allows 150 ms.\n"
+        "- **4 to 8 s · Ten losses in a row.** The robot stops at 4.610 s. "
+        "Command #100 gets it moving again at 5.010 s, now 0.40 m behind.\n"
+        "- **8 to 12 s · Delayed commands.** Nothing gets lost. Nine commands arrive too late, "
+        "but #99 is just 60 ms old. It ends the same 400 ms stop."
     )
 
 
@@ -159,29 +141,29 @@ def _render_guided_tour_banner() -> None:
         return
     step = int(st.session_state["tour_step"])
     titles = {
-        1: "Step 1 of 3 · Same loss (5% scattered vs 5% burst)",
-        2: "Step 2 of 3 · Zero loss (Delay stall release at 5,010 ms)",
-        3: "Step 3 of 3 · Move one loss (#170 \u2192 #92)",
+        1: "1 of 3 · Why does the pattern matter?",
+        2: "2 of 3 · What if every command arrives?",
+        3: "3 of 3 · Move a single loss",
     }
     captions = {
         1: (
             "Both links lose ten commands. The scattered link gets a fresh update before the "
-            "timer expires, while the burst stops at 4,610 ms."
+            "timer expires, while the robot on the clustered link stops at 4.610 s."
         ),
         2: (
             "All 200 commands arrive. At 5,010 ms, #98 is 110 ms old (too old) and #99 is "
             "60 ms old (fresh enough), so the robot moves again."
         ),
         3: (
-            "At k = 2 (#90\u2013#91 dropped), #92 arrives right on the deadline. Move one loss "
-            "from #170 to #92: the next update comes 50 ms after the deadline, while loss stays 5%."
+            "After two losses, #92 arrives just in time. Move one loss "
+            "from #170 to #92 and the next update arrives 50 ms late. Total loss stays at 5%."
         ),
     }
 
     with st.card(
         f"Guided tour · {titles[step]}",
         icon=":material/school:",
-        caption="Step mode is on — the playhead pauses automatically at key events.",
+        caption="The replay pauses at each key event.",
     ):
         st.write(captions[step])
         with st.container(horizontal=True, vertical_alignment="center"):
@@ -195,7 +177,7 @@ def _render_guided_tour_banner() -> None:
                     icon=":material/swap_horiz:",
                 )
             ):
-                apply_setting_change(3, 150)
+                select_loss_preset(3)
                 st.rerun()
 
             if step < 3 and st.button(
@@ -236,7 +218,7 @@ def _render_pause_inspector(
             selected_run.link_verdict.value,
             border=True,
             height="stretch",
-            help="At least one accepted command and zero positive-duration HOLD after startup.",
+            help="Did the robot start and keep moving without a pause?",
         )
     with col_v2:
         st.metric(
@@ -244,7 +226,7 @@ def _render_pause_inspector(
             selected_run.receiver_verdict.value,
             border=True,
             height="stretch",
-            help="Independent interval check comparing expected vs observed boundaries.",
+            help="Did the robot stop and restart at the expected times?",
         )
     with col_v3:
         st.metric(
@@ -259,8 +241,8 @@ def _render_pause_inspector(
         st.warning("No connection. The robot stayed in WAITING.")
     elif not hold_intervals:
         st.success(
-            f"No HOLD occurred after startup (longest gap: "
-            f"{int(m.longest_gap_ms) if m.longest_gap_ms is not None else 0} ms).",
+            f"The robot kept moving. Its longest gap between updates was "
+            f"{int(m.longest_gap_ms) if m.longest_gap_ms is not None else 0} ms.",
             icon=":material/check_circle:",
         )
     else:
@@ -468,7 +450,7 @@ def render_compare_view(mode: AppMode) -> None:
             "Watch 12 s",
             key="compare_watch_demo_btn",
             icon=":material/movie:",
-            help="Open the 12-second captioned Recorded example (Scattered, Burst, Delay stall).",
+            help="Watch all three examples with captions.",
             on_click=_show_recorded_example_dialog,
         )
 
@@ -478,8 +460,8 @@ def render_compare_view(mode: AppMode) -> None:
             c_msg, c_btn = st.columns([3, 1], vertical_alignment="center")
             with c_msg:
                 st.info(
-                    f"**{var_label}** — Fixed-ten slider hidden while replaying a Tolerance "
-                    "or random-study case alongside Clean.",
+                    f"**{var_label}** · Comparing a Tolerance "
+                    "or random loss run with the clean link.",
                     icon=":material/tune:",
                 )
             with c_btn:
@@ -537,24 +519,6 @@ def render_compare_view(mode: AppMode) -> None:
     with timeline_section:
         st.space("small")
         with st.container(horizontal=True, vertical_alignment="bottom"):
-            selected_row = st.segmented_control(
-                "Inspect scenario (preserves playhead time)",
-                options=list(available_scenarios),
-                required=True,
-                wrap=True,
-                format_func=lambda s: _scenario_display_name(
-                    s,
-                    k_losses,
-                    variable_loss_mode=variable_loss_mode,
-                    burst_drop_count=burst_drops,
-                ),
-                key="compare_scenario_select",
-            )
-            if selected_row is not None and selected_row is not selected_scenario:
-                st.session_state["selected_scenario"] = selected_row
-                st.session_state["selected_hold_idx"] = 0
-                st.rerun()
-
             zoom_choice = st.segmented_control(
                 "Timeline scale",
                 options=["Full run", "Focused around pause"],
@@ -565,7 +529,7 @@ def render_compare_view(mode: AppMode) -> None:
             if zoom_choice is not None and zoom_choice != st.session_state["timeline_zoom"]:
                 st.session_state["timeline_zoom"] = zoom_choice
 
-        timeline_slot = st.container()
+        timeline_slot = st.empty()
 
     if st.session_state["timeline_zoom"] == "Focused around pause":
         w_start, w_end = focused_window_ms(
@@ -579,7 +543,7 @@ def render_compare_view(mode: AppMode) -> None:
     settings_caption = (
         "Replaying a variable-loss case alongside Clean"
         if variable_loss_mode
-        else "Total loss fixed at 10 of 200 (5%) — move one drop to test the threshold"
+        else "The clustered link loses 10 of 200 commands."
     )
     with col_controls.card(
         "Test settings",
@@ -604,21 +568,22 @@ def render_compare_view(mode: AppMode) -> None:
                 st.rerun()
         else:
             new_k = st.slider(
-                "Consecutive losses (fixed 10 of 200)",
+                "Losses in a row (k)",
                 min_value=1,
                 max_value=10,
                 step=1,
                 key="compare_k_slider",
                 disabled=archive_mode,
             )
-            cluster_display, cluster_accessible = clustered_label(new_k)
-            st.caption(f"{cluster_display} — {cluster_accessible}")
+            if new_k == 1:
+                st.caption("All losses are now spread out.")
+            elif new_k < 10:
+                st.caption(f"{new_k} in a row, with the other {10 - new_k} spread out.")
 
-            # One-click "Try one change" presets to highlight the k=2 -> k=3 threshold.
-            st.caption("Try one change (150 ms timeout):")
+            st.caption("Try a preset with a 150 ms timeout")
             with st.container(horizontal=True):
                 if st.button(
-                    "k = 2 (tie)",
+                    "2 in a row",
                     key="compare_preset_k2",
                     size="small",
                     disabled=archive_mode,
@@ -626,25 +591,25 @@ def render_compare_view(mode: AppMode) -> None:
                         "2 consecutive + 8 isolated drops: #92 arrives on the deadline (0 ms HOLD)."
                     ),
                 ):
-                    apply_setting_change(2, 150)
+                    select_loss_preset(2)
                     st.rerun()
                 if st.button(
-                    "k = 3 (+50 ms)",
+                    "3 in a row",
                     key="compare_preset_k3",
                     size="small",
                     disabled=archive_mode,
                     help="Move #170 to #92: loss stays 5%, robot pauses 50 ms.",
                 ):
-                    apply_setting_change(3, 150)
+                    select_loss_preset(3)
                     st.rerun()
                 if st.button(
-                    "k = 10 (burst)",
+                    "10 in a row",
                     key="compare_preset_k10",
                     size="small",
                     disabled=archive_mode,
                     help="Full 10-command burst (#90-#99): 400 ms HOLD.",
                 ):
-                    apply_setting_change(10, 150)
+                    select_loss_preset(10)
                     st.rerun()
 
             new_timeout = st.slider(
@@ -705,7 +670,7 @@ def render_compare_view(mode: AppMode) -> None:
                             st.success(
                                 f"Saved **{snap_label}** for this session "
                                 f"({len(saved_list)}/{MAX_PUBLIC_SAVED_SUITES}). "
-                                "Reloading clears session history; download the ZIP for evidence."
+                                "Download the ZIP before reloading to keep a copy."
                             )
 
         with st.container(border=True):
@@ -719,14 +684,14 @@ def render_compare_view(mode: AppMode) -> None:
                 if selected_run.receiver_verdict.value == "Passed"
                 else f":red-badge[Receiver: {selected_run.receiver_verdict.value}]"
             )
-            st.markdown(f"**Selected run verdicts**  \n{sel_link_badge} {sel_recv_badge}")
-            cfg_s = selected_run.settings
-            st.caption(
-                f"Fixed rules: {cfg_s.command_count} cmds \u00b7 {int(cfg_s.interval_ms)} ms "
-                f"cadence \u00b7 {int(cfg_s.delay_ms)} ms delay \u00b7 "
-                f"{int(cfg_s.max_age_ms)} ms max age \u00b7 "
-                f"{cfg_s.speed_mm_s / 1_000:.1f} m/s"
-            )
+            st.markdown(f"**Run summary**  \n{sel_link_badge} {sel_recv_badge}")
+            if selected_run.metrics.hold_ms:
+                st.caption(
+                    f"The robot spent {selected_run.metrics.hold_ms} ms stopped. "
+                    "The receiver passes if it stops and restarts on time."
+                )
+            else:
+                st.caption("Fresh commands arrived in time to keep the robot moving.")
 
         st.space("stretch")
         suite_zip_bytes = build_evidence_zip_bytes(current_suite_tuple())
@@ -745,11 +710,27 @@ def render_compare_view(mode: AppMode) -> None:
         )
 
     # Render Motion replay card + synchronized timeline playhead inside the isolated fragment.
-    with col_replay.card(
-        f"Motion replay · {scenario_title}",
-        icon=":material/smart_toy:",
-        caption="At playhead — shows only commands and arrivals up to the current cursor",
-    ):
+    with col_replay.card("Motion replay", icon=":material/smart_toy:"):
+        selected_row = st.segmented_control(
+            "Choose a link to replay",
+            label_visibility="collapsed",
+            options=list(available_scenarios),
+            required=True,
+            wrap=True,
+            format_func=lambda s: _scenario_display_name(
+                s,
+                k_losses,
+                variable_loss_mode=variable_loss_mode,
+                burst_drop_count=burst_drops,
+            ),
+            key="compare_scenario_select",
+        )
+        if selected_row is not None and selected_row is not selected_scenario:
+            st.session_state["selected_scenario"] = selected_row
+            st.session_state["selected_hold_idx"] = 0
+            st.session_state["paused_at_stop_ms"] = None
+            st.rerun()
+
         render_replay_panel(
             clean_run,
             selected_run,
@@ -780,7 +761,7 @@ def render_compare_view(mode: AppMode) -> None:
         elif scenario is Scenario.SCATTERED:
             pattern_desc = "10 isolated drops (#10, #30, \u2026, #190), 5% total"
         else:
-            pattern_desc = "0 drops; #90\u2013#99 released together at 5,010 ms"
+            pattern_desc = "0 drops. #90\u2013#99 released together at 5,010 ms"
         pct_str = f"{(m.lost_commands / m.command_count) * 100.0:.1f}%"
         summary_rows.append(
             {

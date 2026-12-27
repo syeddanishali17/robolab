@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -348,3 +350,71 @@ def test_mode_validation_and_public_save_and_reopen_readonly(
     assert not at.exception
     assert bool(at.session_state["archive_mode"]) is False
     assert at.slider(key="compare_k_slider").disabled is False
+
+
+def test_compare_settings_survive_navigation(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ROBOT_LINK_MODE", "public")
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15).run()
+    at.button(key="compare_preset_k3").click().run()
+    at.slider(key="replay_cursor_slider").set_value(4_639).run()
+    at.segmented_control(key="compare_scenario_select").set_value(Scenario.DELAY_STALL).run()
+    for tab in ("Saved runs", "Compare"):
+        at.segmented_control(key="nav_view_control").set_value(tab).run()
+        assert not at.exception
+    assert at.slider(key="compare_k_slider").value == 3
+    assert at.slider(key="compare_timeout_slider").value == 150
+    assert at.slider(key="replay_cursor_slider").value == 4_639
+    assert at.session_state["selected_scenario"] == Scenario.DELAY_STALL
+    assert at.session_state["suite_key"] == (3, 150)
+    at.button(key="compare_preset_k3").click().run()
+    assert not at.exception
+    assert at.session_state["selected_scenario"] == Scenario.BURST
+    assert at.session_state["cursor_ms"] == 4610
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_replay_holds_the_robot_and_wheels_in_place(dark: bool) -> None:
+    clean = simulate(Settings(scenario=Scenario.CLEAN, loss_plan=LossPlan.NONE, burst_length=0))
+    burst = simulate(
+        Settings(scenario=Scenario.BURST, loss_plan=LossPlan.FIXED_TEN, burst_length=10)
+    )
+    poses: list[list[str]] = []
+    references: list[float] = []
+    for t in range(4610, 5011, 25):
+        svg = build_replay_svg(
+            frame_at(clean, Milliseconds(t)),
+            frame_at(burst, Milliseconds(t)),
+            burst,
+            scenario_title="Clustered",
+            dark=dark,
+            animate=False,
+        )
+        root = ElementTree.fromstring(svg)
+        robot = root.find(".//*[@id='tested-robot']")
+        reference = root.find(".//*[@id='reference-robot']")
+        assert robot is not None and reference is not None
+        poses.append(
+            [node.attrib["transform"] for node in robot.iter() if "transform" in node.attrib]
+        )
+        references.append(float(reference.attrib["transform"].split("(")[1].split()[0]))
+        assert not root.findall(".//*[@class='ping-ring']")
+        assert bool(root.findall(".//*[@class='brake-light']")) is (t < 5010)
+    assert len(poses[0]) == 3
+    assert all(pose == poses[0] for pose in poses)
+    assert all(b > a for a, b in pairwise(references))
+
+
+def test_stale_slider_callback_ignored_while_playing(monkeypatch: pytest.MonkeyPatch) -> None:
+    import streamlit as st
+
+    from views import replay as replay_view
+
+    fake_state: dict[str, object] = {
+        "playing": True,
+        "cursor_ms": 6_200,
+        "replay_cursor_slider": 4_810,
+    }
+    monkeypatch.setattr(st, "session_state", fake_state)
+    replay_view._on_cursor_slider_change()
+    assert fake_state["cursor_ms"] == 6_200
+    assert fake_state["playing"] is True

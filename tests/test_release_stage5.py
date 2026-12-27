@@ -45,7 +45,7 @@ def test_r01_public_mode_default_isolation_and_no_sqlite_io(
             "views.state.simulate", side_effect=AssertionError("Example should load static")
         ):
             session_a = AppTest.from_file(str(APP_PATH), default_timeout=15)
-            # Attempt URL query-param tampering to force local mode — must have zero effect.
+            # Attempt URL query-param tampering to force local mode. This must have zero effect.
             session_a.query_params["ROBOT_LINK_MODE"] = "local"
             session_a.query_params["mode"] = "local"
             session_a.run()
@@ -140,8 +140,9 @@ def test_replay_svg_storytelling_states_and_reduced_motion() -> None:
         stall,
         scenario_title="Delay stall",
     )
-    assert "9 STALE" in svg_stall_rel
-    assert "2 FRESH" in svg_stall_rel
+    assert "9 TOO OLD" in svg_stall_rel
+    assert "2 FRESH ENOUGH" in svg_stall_rel
+    assert "#99 restarts the robot" in svg_stall_rel
     assert "#99 (60 ms)" in svg_stall_rel
     assert "#100 (10 ms)" in svg_stall_rel
 
@@ -153,7 +154,7 @@ def test_replay_svg_storytelling_states_and_reduced_motion() -> None:
         scenario_title="Clustered (k = 2)",
     )
     assert "MOVING" in svg_k2_tie
-    assert "Tie won at the deadline" in svg_k2_tie
+    assert "#92 arrives exactly on the deadline" in svg_k2_tie
 
     # 4. Timeline SVG renders legend, verdicts, and highlighted swapped drops.
     timeline = build_timeline_svg(

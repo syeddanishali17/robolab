@@ -1,3 +1,7 @@
+[runner]
+# Let Python schedule garbage collection instead of forcing a full heap scan on every frame.
+postScriptGC = false
+
 [server]
 enableStaticServing = true
 

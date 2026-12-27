@@ -256,11 +256,11 @@ def test_s01_save_reload_and_export_with_simulation_disabled(
     burst_original = original_suite[2]
     clean_original = original_suite[0]
     assert render_opening_paragraph(burst_original, clean_reference=clean_original) == (
-        "Motion paused for 400 ms. Command #89 arrived at 4,460 ms. "
-        "No fresh command arrived by 4,610 ms, so the receiver stopped. "
-        "Command #100 restored motion at 5,010 ms. "
+        "The robot stopped for 400 ms. Command #89 arrived at 4,460 ms. "
+        "With no further update, the timer expired at 4,610 ms. "
+        "Command #100 got the robot moving again at 5,010 ms. "
         "The robot finished 0.40 m behind the clean run. "
-        "Link continuity was missed. The receiver followed its timer rule."
+        "The receiver followed the timing rules."
     )
 
     save_suite(original_suite, db_path=db_path)
@@ -578,8 +578,8 @@ def test_cli_suite_verify_golden_and_reopen_in_fresh_process(tmp_path: Path) -> 
     assert proc_reopen_burst.returncode == 0, proc_reopen_burst.stderr
     burst_report = (out_reopen_burst / "report.md").read_text(encoding="utf-8")
     assert (
-        "Motion paused for 400 ms. Command #89 arrived at 4,460 ms. "
-        "No fresh command arrived by 4,610 ms, so the receiver stopped. "
-        "Command #100 restored motion at 5,010 ms. "
+        "The robot stopped for 400 ms. Command #89 arrived at 4,460 ms. "
+        "With no further update, the timer expired at 4,610 ms. "
+        "Command #100 got the robot moving again at 5,010 ms. "
         "The robot finished 0.40 m behind the clean run."
     ) in burst_report
