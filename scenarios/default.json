@@ -1,0 +1,13 @@
+{
+  "scenario": "burst",
+  "loss_plan": "fixed_ten",
+  "duration_ms": 10000,
+  "interval_ms": 50,
+  "delay_ms": 10,
+  "max_age_ms": 100,
+  "timeout_ms": 150,
+  "speed_mm_s": 1000,
+  "burst_start": 90,
+  "burst_length": 10,
+  "seed": null
+}

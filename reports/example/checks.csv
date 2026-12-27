@@ -1,0 +1,25 @@
+run_id,scenario,check_index,requirement_id,expected_value,observed_value,status,explanation
+example-clean,clean,0,arrival_ledger,200 valid sorted attempts,200 valid sorted attempts,Passed,"All scheduled arrivals are present in (arrival_ms, seq, attempt_no) order."
+example-clean,clean,1,acceptance_decisions,200 accepted across 200 attempts,200 accepted across 200 attempts,Passed,"Every attempt age, decision, and reason matches the independent reference pass."
+example-clean,clean,2,hold_intervals,[],[],Passed,Observed HOLD interval boundaries match the independently merged schedule.
+example-clean,clean,3,state_intervals,"WAITING[0, 10), MOVING[10, 10000)","WAITING[0, 10), MOVING[10, 10000)",Passed,"All WAITING, MOVING, and HOLD interval endpoints match the independent calculation."
+example-clean,clean,4,transitions,1 transition(s) matching timestamps and triggers,1 transition(s) matching timestamps and triggers,Passed,"All transition timestamps, states, trigger sequences, and positions match."
+example-clean,clean,5,totals_and_position,"waiting=10, moving=9990, hold=0, pos=9990, link=Met","waiting=10, moving=9990, hold=0, pos=9990, link=Met",Passed,"State durations, final position, and link continuity verdict match."
+example-scattered,scattered,0,arrival_ledger,190 valid sorted attempts,190 valid sorted attempts,Passed,"All scheduled arrivals are present in (arrival_ms, seq, attempt_no) order."
+example-scattered,scattered,1,acceptance_decisions,190 accepted across 190 attempts,190 accepted across 190 attempts,Passed,"Every attempt age, decision, and reason matches the independent reference pass."
+example-scattered,scattered,2,hold_intervals,[],[],Passed,Observed HOLD interval boundaries match the independently merged schedule.
+example-scattered,scattered,3,state_intervals,"WAITING[0, 10), MOVING[10, 10000)","WAITING[0, 10), MOVING[10, 10000)",Passed,"All WAITING, MOVING, and HOLD interval endpoints match the independent calculation."
+example-scattered,scattered,4,transitions,1 transition(s) matching timestamps and triggers,1 transition(s) matching timestamps and triggers,Passed,"All transition timestamps, states, trigger sequences, and positions match."
+example-scattered,scattered,5,totals_and_position,"waiting=10, moving=9990, hold=0, pos=9990, link=Met","waiting=10, moving=9990, hold=0, pos=9990, link=Met",Passed,"State durations, final position, and link continuity verdict match."
+example-burst,burst,0,arrival_ledger,190 valid sorted attempts,190 valid sorted attempts,Passed,"All scheduled arrivals are present in (arrival_ms, seq, attempt_no) order."
+example-burst,burst,1,acceptance_decisions,190 accepted across 190 attempts,190 accepted across 190 attempts,Passed,"Every attempt age, decision, and reason matches the independent reference pass."
+example-burst,burst,2,hold_intervals,"[[4610, 5010)]","[[4610, 5010)]",Passed,Observed HOLD interval boundaries match the independently merged schedule.
+example-burst,burst,3,state_intervals,"WAITING[0, 10), MOVING[10, 4610), HOLD[4610, 5010), MOVING[5010, 10000)","WAITING[0, 10), MOVING[10, 4610), HOLD[4610, 5010), MOVING[5010, 10000)",Passed,"All WAITING, MOVING, and HOLD interval endpoints match the independent calculation."
+example-burst,burst,4,transitions,3 transition(s) matching timestamps and triggers,3 transition(s) matching timestamps and triggers,Passed,"All transition timestamps, states, trigger sequences, and positions match."
+example-burst,burst,5,totals_and_position,"waiting=10, moving=9590, hold=400, pos=9590, link=Missed","waiting=10, moving=9590, hold=400, pos=9590, link=Missed",Passed,"State durations, final position, and link continuity verdict match."
+example-delay-stall,delay_stall,0,arrival_ledger,200 valid sorted attempts,200 valid sorted attempts,Passed,"All scheduled arrivals are present in (arrival_ms, seq, attempt_no) order."
+example-delay-stall,delay_stall,1,acceptance_decisions,191 accepted across 200 attempts,191 accepted across 200 attempts,Passed,"Every attempt age, decision, and reason matches the independent reference pass."
+example-delay-stall,delay_stall,2,hold_intervals,"[[4610, 5010)]","[[4610, 5010)]",Passed,Observed HOLD interval boundaries match the independently merged schedule.
+example-delay-stall,delay_stall,3,state_intervals,"WAITING[0, 10), MOVING[10, 4610), HOLD[4610, 5010), MOVING[5010, 10000)","WAITING[0, 10), MOVING[10, 4610), HOLD[4610, 5010), MOVING[5010, 10000)",Passed,"All WAITING, MOVING, and HOLD interval endpoints match the independent calculation."
+example-delay-stall,delay_stall,4,transitions,3 transition(s) matching timestamps and triggers,3 transition(s) matching timestamps and triggers,Passed,"All transition timestamps, states, trigger sequences, and positions match."
+example-delay-stall,delay_stall,5,totals_and_position,"waiting=10, moving=9590, hold=400, pos=9590, link=Missed","waiting=10, moving=9590, hold=400, pos=9590, link=Missed",Passed,"State durations, final position, and link continuity verdict match."

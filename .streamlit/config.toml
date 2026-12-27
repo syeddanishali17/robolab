@@ -1,0 +1,80 @@
+[server]
+enableStaticServing = true
+
+[[theme.fontFaces]]
+family = "DM Sans"
+url = "app/static/fonts/dm-sans-variable.woff2"
+weight = "400 700"
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/ibm-plex-mono-regular.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/ibm-plex-mono-medium.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/ibm-plex-mono-semibold.woff2"
+weight = 600
+
+[theme]
+font = "'DM Sans', sans-serif"
+headingFont = "'DM Sans', sans-serif"
+codeFont = "'IBM Plex Mono', monospace"
+baseFontSize = 15
+baseFontWeight = 400
+codeFontSize = "0.875rem"
+codeFontWeight = 400
+headingFontSizes = ["32px", "22px", "18px", "16px", "14px", "13px"]
+headingFontWeights = [700, 600, 600, 600, 500, 500]
+metricValueFontSize = "1.5rem"
+metricValueFontWeight = 600
+baseRadius = "8px"
+buttonRadius = "8px"
+paddingTop = "1rem"
+paddingBottom = "2rem"
+linkUnderline = false
+
+[theme.light]
+primaryColor = "#1F5FBF"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F7FB"
+textColor = "#17212B"
+borderColor = "#D4DEE8"
+linkColor = "#1F5FBF"
+codeTextColor = "#17212B"
+codeBackgroundColor = "#F4F7FB"
+dataframeHeaderBackgroundColor = "#F4F7FB"
+dataframeHeaderTextColor = "#17212B"
+dataframeBorderColor = "#D4DEE8"
+redColor = "#A3263A"
+orangeColor = "#924900"
+greenColor = "#11634B"
+blueColor = "#1F5FBF"
+violetColor = "#6940A5"
+grayColor = "#526175"
+chartCategoricalColors = ["#1F5FBF", "#11634B", "#924900", "#6940A5", "#A3263A", "#526175"]
+
+[theme.dark]
+primaryColor = "#2E6FD9"
+backgroundColor = "#111820"
+secondaryBackgroundColor = "#192330"
+textColor = "#E6EDF3"
+borderColor = "#2E3C4E"
+linkColor = "#86B5FF"
+codeTextColor = "#E6EDF3"
+codeBackgroundColor = "#192330"
+dataframeHeaderBackgroundColor = "#192330"
+dataframeHeaderTextColor = "#E6EDF3"
+dataframeBorderColor = "#2E3C4E"
+redColor = "#FF8A98"
+orangeColor = "#FFB452"
+greenColor = "#75DBBA"
+blueColor = "#86B5FF"
+violetColor = "#C7A5FF"
+grayColor = "#B1BDCC"
+chartCategoricalColors = ["#86B5FF", "#75DBBA", "#FFB452", "#C7A5FF", "#FF8A98", "#B1BDCC"]

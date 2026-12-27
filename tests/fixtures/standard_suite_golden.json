@@ -1,0 +1,447 @@
+{
+  "total_messages": 800,
+  "total_attempts": 780,
+  "runs": [
+    {
+      "scenario": "clean",
+      "settings": {
+        "scenario": "clean",
+        "loss_plan": "none",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 0,
+        "seed": null
+      },
+      "dropped_seqs": [],
+      "message_count": 200,
+      "attempt_count": 200,
+      "link_verdict": "Met",
+      "receiver_verdict": "Passed",
+      "metrics": {
+        "command_count": 200,
+        "accepted_commands": 200,
+        "rejected_commands": 0,
+        "lost_commands": 0,
+        "outside_window_commands": 0,
+        "total_attempts": 200,
+        "accepted_attempts": 200,
+        "rejected_attempts": 0,
+        "outside_window_attempts": 0,
+        "waiting_ms": 10,
+        "moving_ms": 9990,
+        "hold_ms": 0,
+        "final_position_mm": 9990,
+        "longest_gap_ms": 50,
+        "startup_wait_ms": 10,
+        "trailing_silence_ms": 40,
+        "open_hold_at_end": false,
+        "hold_count": 0,
+        "loss_period_lengths": [],
+        "loss_distances": []
+      },
+      "transitions": [
+        {
+          "event_index": 0,
+          "at_ms": 10,
+          "old_state": "WAITING",
+          "new_state": "MOVING",
+          "trigger_seq": 0,
+          "trigger_attempt_no": 1,
+          "position_mm": 0,
+          "reason": "first_accepted"
+        }
+      ],
+      "intervals": [
+        {
+          "state": "WAITING",
+          "start_ms": 0,
+          "end_ms": 10,
+          "start_position_mm": 0,
+          "end_position_mm": 0,
+          "open_at_end": false
+        },
+        {
+          "state": "MOVING",
+          "start_ms": 10,
+          "end_ms": 10000,
+          "start_position_mm": 0,
+          "end_position_mm": 9990,
+          "open_at_end": false
+        }
+      ],
+      "check_statuses": [
+        {"requirement_id": "arrival_ledger", "status": "Passed"},
+        {"requirement_id": "acceptance_decisions", "status": "Passed"},
+        {"requirement_id": "hold_intervals", "status": "Passed"},
+        {"requirement_id": "state_intervals", "status": "Passed"},
+        {"requirement_id": "transitions", "status": "Passed"},
+        {"requirement_id": "totals_and_position", "status": "Passed"}
+      ],
+      "window_89_100_attempts": [
+        {"seq": 89, "attempt_no": 1, "arrival_ms": 4460, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 90, "attempt_no": 1, "arrival_ms": 4510, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 91, "attempt_no": 1, "arrival_ms": 4560, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 92, "attempt_no": 1, "arrival_ms": 4610, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 93, "attempt_no": 1, "arrival_ms": 4660, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 94, "attempt_no": 1, "arrival_ms": 4710, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 95, "attempt_no": 1, "arrival_ms": 4760, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 96, "attempt_no": 1, "arrival_ms": 4810, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 97, "attempt_no": 1, "arrival_ms": 4860, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 98, "attempt_no": 1, "arrival_ms": 4910, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 99, "attempt_no": 1, "arrival_ms": 4960, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 100, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 10, "decision": "accepted", "reason": "accepted"}
+      ]
+    },
+    {
+      "scenario": "scattered",
+      "settings": {
+        "scenario": "scattered",
+        "loss_plan": "fixed_ten",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 1,
+        "seed": null
+      },
+      "dropped_seqs": [10, 30, 50, 70, 90, 110, 130, 150, 170, 190],
+      "message_count": 200,
+      "attempt_count": 190,
+      "link_verdict": "Met",
+      "receiver_verdict": "Passed",
+      "metrics": {
+        "command_count": 200,
+        "accepted_commands": 190,
+        "rejected_commands": 0,
+        "lost_commands": 10,
+        "outside_window_commands": 0,
+        "total_attempts": 190,
+        "accepted_attempts": 190,
+        "rejected_attempts": 0,
+        "outside_window_attempts": 0,
+        "waiting_ms": 10,
+        "moving_ms": 9990,
+        "hold_ms": 0,
+        "final_position_mm": 9990,
+        "longest_gap_ms": 100,
+        "startup_wait_ms": 10,
+        "trailing_silence_ms": 40,
+        "open_hold_at_end": false,
+        "hold_count": 0,
+        "loss_period_lengths": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        "loss_distances": [0, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+      },
+      "transitions": [
+        {
+          "event_index": 0,
+          "at_ms": 10,
+          "old_state": "WAITING",
+          "new_state": "MOVING",
+          "trigger_seq": 0,
+          "trigger_attempt_no": 1,
+          "position_mm": 0,
+          "reason": "first_accepted"
+        }
+      ],
+      "intervals": [
+        {
+          "state": "WAITING",
+          "start_ms": 0,
+          "end_ms": 10,
+          "start_position_mm": 0,
+          "end_position_mm": 0,
+          "open_at_end": false
+        },
+        {
+          "state": "MOVING",
+          "start_ms": 10,
+          "end_ms": 10000,
+          "start_position_mm": 0,
+          "end_position_mm": 9990,
+          "open_at_end": false
+        }
+      ],
+      "check_statuses": [
+        {"requirement_id": "arrival_ledger", "status": "Passed"},
+        {"requirement_id": "acceptance_decisions", "status": "Passed"},
+        {"requirement_id": "hold_intervals", "status": "Passed"},
+        {"requirement_id": "state_intervals", "status": "Passed"},
+        {"requirement_id": "transitions", "status": "Passed"},
+        {"requirement_id": "totals_and_position", "status": "Passed"}
+      ],
+      "window_89_100_attempts": [
+        {"seq": 89, "attempt_no": 1, "arrival_ms": 4460, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 91, "attempt_no": 1, "arrival_ms": 4560, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 92, "attempt_no": 1, "arrival_ms": 4610, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 93, "attempt_no": 1, "arrival_ms": 4660, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 94, "attempt_no": 1, "arrival_ms": 4710, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 95, "attempt_no": 1, "arrival_ms": 4760, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 96, "attempt_no": 1, "arrival_ms": 4810, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 97, "attempt_no": 1, "arrival_ms": 4860, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 98, "attempt_no": 1, "arrival_ms": 4910, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 99, "attempt_no": 1, "arrival_ms": 4960, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 100, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 10, "decision": "accepted", "reason": "accepted"}
+      ]
+    },
+    {
+      "scenario": "burst",
+      "settings": {
+        "scenario": "burst",
+        "loss_plan": "fixed_ten",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 10,
+        "seed": null
+      },
+      "dropped_seqs": [90, 91, 92, 93, 94, 95, 96, 97, 98, 99],
+      "message_count": 200,
+      "attempt_count": 190,
+      "link_verdict": "Missed",
+      "receiver_verdict": "Passed",
+      "metrics": {
+        "command_count": 200,
+        "accepted_commands": 190,
+        "rejected_commands": 0,
+        "lost_commands": 10,
+        "outside_window_commands": 0,
+        "total_attempts": 190,
+        "accepted_attempts": 190,
+        "rejected_attempts": 0,
+        "outside_window_attempts": 0,
+        "waiting_ms": 10,
+        "moving_ms": 9590,
+        "hold_ms": 400,
+        "final_position_mm": 9590,
+        "longest_gap_ms": 550,
+        "startup_wait_ms": 10,
+        "trailing_silence_ms": 40,
+        "open_hold_at_end": false,
+        "hold_count": 1,
+        "loss_period_lengths": [10],
+        "loss_distances": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      },
+      "transitions": [
+        {
+          "event_index": 0,
+          "at_ms": 10,
+          "old_state": "WAITING",
+          "new_state": "MOVING",
+          "trigger_seq": 0,
+          "trigger_attempt_no": 1,
+          "position_mm": 0,
+          "reason": "first_accepted"
+        },
+        {
+          "event_index": 1,
+          "at_ms": 4610,
+          "old_state": "MOVING",
+          "new_state": "HOLD",
+          "trigger_seq": null,
+          "trigger_attempt_no": null,
+          "position_mm": 4600,
+          "reason": "timeout"
+        },
+        {
+          "event_index": 2,
+          "at_ms": 5010,
+          "old_state": "HOLD",
+          "new_state": "MOVING",
+          "trigger_seq": 100,
+          "trigger_attempt_no": 1,
+          "position_mm": 4600,
+          "reason": "recovered"
+        }
+      ],
+      "intervals": [
+        {
+          "state": "WAITING",
+          "start_ms": 0,
+          "end_ms": 10,
+          "start_position_mm": 0,
+          "end_position_mm": 0,
+          "open_at_end": false
+        },
+        {
+          "state": "MOVING",
+          "start_ms": 10,
+          "end_ms": 4610,
+          "start_position_mm": 0,
+          "end_position_mm": 4600,
+          "open_at_end": false
+        },
+        {
+          "state": "HOLD",
+          "start_ms": 4610,
+          "end_ms": 5010,
+          "start_position_mm": 4600,
+          "end_position_mm": 4600,
+          "open_at_end": false
+        },
+        {
+          "state": "MOVING",
+          "start_ms": 5010,
+          "end_ms": 10000,
+          "start_position_mm": 4600,
+          "end_position_mm": 9590,
+          "open_at_end": false
+        }
+      ],
+      "check_statuses": [
+        {"requirement_id": "arrival_ledger", "status": "Passed"},
+        {"requirement_id": "acceptance_decisions", "status": "Passed"},
+        {"requirement_id": "hold_intervals", "status": "Passed"},
+        {"requirement_id": "state_intervals", "status": "Passed"},
+        {"requirement_id": "transitions", "status": "Passed"},
+        {"requirement_id": "totals_and_position", "status": "Passed"}
+      ],
+      "window_89_100_attempts": [
+        {"seq": 89, "attempt_no": 1, "arrival_ms": 4460, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 100, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 10, "decision": "accepted", "reason": "accepted"}
+      ]
+    },
+    {
+      "scenario": "delay_stall",
+      "settings": {
+        "scenario": "delay_stall",
+        "loss_plan": "none",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 10,
+        "seed": null
+      },
+      "dropped_seqs": [],
+      "message_count": 200,
+      "attempt_count": 200,
+      "link_verdict": "Missed",
+      "receiver_verdict": "Passed",
+      "metrics": {
+        "command_count": 200,
+        "accepted_commands": 191,
+        "rejected_commands": 9,
+        "lost_commands": 0,
+        "outside_window_commands": 0,
+        "total_attempts": 200,
+        "accepted_attempts": 191,
+        "rejected_attempts": 9,
+        "outside_window_attempts": 0,
+        "waiting_ms": 10,
+        "moving_ms": 9590,
+        "hold_ms": 400,
+        "final_position_mm": 9590,
+        "longest_gap_ms": 550,
+        "startup_wait_ms": 10,
+        "trailing_silence_ms": 40,
+        "open_hold_at_end": false,
+        "hold_count": 1,
+        "loss_period_lengths": [],
+        "loss_distances": []
+      },
+      "transitions": [
+        {
+          "event_index": 0,
+          "at_ms": 10,
+          "old_state": "WAITING",
+          "new_state": "MOVING",
+          "trigger_seq": 0,
+          "trigger_attempt_no": 1,
+          "position_mm": 0,
+          "reason": "first_accepted"
+        },
+        {
+          "event_index": 1,
+          "at_ms": 4610,
+          "old_state": "MOVING",
+          "new_state": "HOLD",
+          "trigger_seq": null,
+          "trigger_attempt_no": null,
+          "position_mm": 4600,
+          "reason": "timeout"
+        },
+        {
+          "event_index": 2,
+          "at_ms": 5010,
+          "old_state": "HOLD",
+          "new_state": "MOVING",
+          "trigger_seq": 99,
+          "trigger_attempt_no": 1,
+          "position_mm": 4600,
+          "reason": "recovered"
+        }
+      ],
+      "intervals": [
+        {
+          "state": "WAITING",
+          "start_ms": 0,
+          "end_ms": 10,
+          "start_position_mm": 0,
+          "end_position_mm": 0,
+          "open_at_end": false
+        },
+        {
+          "state": "MOVING",
+          "start_ms": 10,
+          "end_ms": 4610,
+          "start_position_mm": 0,
+          "end_position_mm": 4600,
+          "open_at_end": false
+        },
+        {
+          "state": "HOLD",
+          "start_ms": 4610,
+          "end_ms": 5010,
+          "start_position_mm": 4600,
+          "end_position_mm": 4600,
+          "open_at_end": false
+        },
+        {
+          "state": "MOVING",
+          "start_ms": 5010,
+          "end_ms": 10000,
+          "start_position_mm": 4600,
+          "end_position_mm": 9590,
+          "open_at_end": false
+        }
+      ],
+      "check_statuses": [
+        {"requirement_id": "arrival_ledger", "status": "Passed"},
+        {"requirement_id": "acceptance_decisions", "status": "Passed"},
+        {"requirement_id": "hold_intervals", "status": "Passed"},
+        {"requirement_id": "state_intervals", "status": "Passed"},
+        {"requirement_id": "transitions", "status": "Passed"},
+        {"requirement_id": "totals_and_position", "status": "Passed"}
+      ],
+      "window_89_100_attempts": [
+        {"seq": 89, "attempt_no": 1, "arrival_ms": 4460, "age_ms": 10, "decision": "accepted", "reason": "accepted"},
+        {"seq": 90, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 510, "decision": "rejected", "reason": "too_old"},
+        {"seq": 91, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 460, "decision": "rejected", "reason": "too_old"},
+        {"seq": 92, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 410, "decision": "rejected", "reason": "too_old"},
+        {"seq": 93, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 360, "decision": "rejected", "reason": "too_old"},
+        {"seq": 94, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 310, "decision": "rejected", "reason": "too_old"},
+        {"seq": 95, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 260, "decision": "rejected", "reason": "too_old"},
+        {"seq": 96, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 210, "decision": "rejected", "reason": "too_old"},
+        {"seq": 97, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 160, "decision": "rejected", "reason": "too_old"},
+        {"seq": 98, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 110, "decision": "rejected", "reason": "too_old"},
+        {"seq": 99, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 60, "decision": "accepted", "reason": "accepted"},
+        {"seq": 100, "attempt_no": 1, "arrival_ms": 5010, "age_ms": 10, "decision": "accepted", "reason": "accepted"}
+      ]
+    }
+  ]
+}

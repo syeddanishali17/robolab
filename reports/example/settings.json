@@ -1,0 +1,137 @@
+{
+  "suite_id": "example-standard-v1",
+  "schema_version": 1,
+  "engine_version": "0.1.0",
+  "runs": [
+    {
+      "run_id": "example-clean",
+      "parent_run_id": null,
+      "created_at_utc": "2026-12-27T15:30:00+00:00",
+      "source": "simulation",
+      "scenario": "clean",
+      "settings": {
+        "scenario": "clean",
+        "loss_plan": "none",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 0,
+        "seed": null
+      },
+      "dropped_seqs": [],
+      "link_verdict": "Met",
+      "receiver_verdict": "Passed",
+      "diagnostics": {
+        "foreign_run_arrivals": 0,
+        "unknown_seq_arrivals": 0
+      }
+    },
+    {
+      "run_id": "example-scattered",
+      "parent_run_id": null,
+      "created_at_utc": "2026-12-27T15:30:00+00:00",
+      "source": "simulation",
+      "scenario": "scattered",
+      "settings": {
+        "scenario": "scattered",
+        "loss_plan": "fixed_ten",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 1,
+        "seed": null
+      },
+      "dropped_seqs": [
+        10,
+        30,
+        50,
+        70,
+        90,
+        110,
+        130,
+        150,
+        170,
+        190
+      ],
+      "link_verdict": "Met",
+      "receiver_verdict": "Passed",
+      "diagnostics": {
+        "foreign_run_arrivals": 0,
+        "unknown_seq_arrivals": 0
+      }
+    },
+    {
+      "run_id": "example-burst",
+      "parent_run_id": null,
+      "created_at_utc": "2026-12-27T15:30:00+00:00",
+      "source": "simulation",
+      "scenario": "burst",
+      "settings": {
+        "scenario": "burst",
+        "loss_plan": "fixed_ten",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 10,
+        "seed": null
+      },
+      "dropped_seqs": [
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "link_verdict": "Missed",
+      "receiver_verdict": "Passed",
+      "diagnostics": {
+        "foreign_run_arrivals": 0,
+        "unknown_seq_arrivals": 0
+      }
+    },
+    {
+      "run_id": "example-delay-stall",
+      "parent_run_id": null,
+      "created_at_utc": "2026-12-27T15:30:00+00:00",
+      "source": "simulation",
+      "scenario": "delay_stall",
+      "settings": {
+        "scenario": "delay_stall",
+        "loss_plan": "none",
+        "duration_ms": 10000,
+        "interval_ms": 50,
+        "delay_ms": 10,
+        "max_age_ms": 100,
+        "timeout_ms": 150,
+        "speed_mm_s": 1000,
+        "burst_start": 90,
+        "burst_length": 10,
+        "seed": null
+      },
+      "dropped_seqs": [],
+      "link_verdict": "Missed",
+      "receiver_verdict": "Passed",
+      "diagnostics": {
+        "foreign_run_arrivals": 0,
+        "unknown_seq_arrivals": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+run_id,scenario,event_index,at_ms,old_state,new_state,position_mm,trigger_seq,trigger_attempt_no,reason
+example-clean,clean,0,10,WAITING,MOVING,0,0,1,first_accepted
+example-scattered,scattered,0,10,WAITING,MOVING,0,0,1,first_accepted
+example-burst,burst,0,10,WAITING,MOVING,0,0,1,first_accepted
+example-burst,burst,1,4610,MOVING,HOLD,4600,,,timeout
+example-burst,burst,2,5010,HOLD,MOVING,4600,100,1,recovered
+example-delay-stall,delay_stall,0,10,WAITING,MOVING,0,0,1,first_accepted
+example-delay-stall,delay_stall,1,4610,MOVING,HOLD,4600,,,timeout
+example-delay-stall,delay_stall,2,5010,HOLD,MOVING,4600,99,1,recovered
